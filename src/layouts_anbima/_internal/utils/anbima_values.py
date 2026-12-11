@@ -1,0 +1,138 @@
+"""Convert ANBIMA XML text into optional text, exact ``Decimal`` and ``date`` values."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+import re
+
+from layouts_anbima._internal.utils.typing import type_checker
+
+
+RE_FINITE_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+INT_LEN_COMPACT_DATE = len("YYYYMMDD")
+
+
+@type_checker
+def to_text(str_raw: str | None) -> str | None:
+    """Return the stripped text, or ``None`` when it is missing or blank.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text as the parser returned it.
+
+    Returns
+    -------
+    str or None
+        The stripped text; ``None`` for a missing or blank value.
+    """
+    return (str_raw or "").strip() or None
+
+
+@type_checker
+def to_decimal(str_raw: str | None, *, str_field: str) -> Decimal | None:
+    """Return the text as an exact ``Decimal``, or ``None`` when blank.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+    str_field : str
+        Field name, quoted in the error message.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The value; ``None`` for a missing or blank field.
+
+    Raises
+    ------
+    ValueError
+        When the text is not a finite number.
+    """
+    str_clean = to_text(str_raw)
+    return None if str_clean is None else _finite_decimal(str_clean, str_field=str_field)
+
+
+@type_checker
+def to_date(str_raw: str | None, *, str_field: str) -> date | None:
+    """Return ``YYYYMMDD`` (4.01) or ``YYYY-MM-DD`` (5.0) as a ``date``; blank is ``None``.
+
+    An all-zero date (``00000000``), which some systems write for "no date", is ``None``.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+    str_field : str
+        Field name, quoted in the error message.
+
+    Returns
+    -------
+    datetime.date or None
+        The date; ``None`` for a missing, blank or all-zero field.
+
+    Raises
+    ------
+    ValueError
+        When the text is neither format.
+    """
+    str_clean = to_text(str_raw)
+    if str_clean is None or set(str_clean) <= {"0", "-"}:
+        return None
+    return _parse_date(str_clean, str_field=str_field)
+
+
+@type_checker
+def _finite_decimal(str_clean: str, *, str_field: str) -> Decimal:
+    """Parse a finite number; ``NaN``, infinities and locale commas are rejected.
+
+    Parameters
+    ----------
+    str_clean : str
+        Non-blank stripped text.
+    str_field : str
+        Field name, quoted in the error message.
+
+    Returns
+    -------
+    decimal.Decimal
+        The exact value.
+
+    Raises
+    ------
+    ValueError
+        When the text is not a plain finite number.
+    """
+    if not RE_FINITE_NUMBER.fullmatch(str_clean):
+        raise ValueError(f"field {str_field!r}: invalid number {str_clean!r}")
+    return Decimal(str_clean)
+
+
+@type_checker
+def _parse_date(str_clean: str, *, str_field: str) -> date:
+    """Parse a compact (``YYYYMMDD``) or ISO (``YYYY-MM-DD``, maybe with a time) date.
+
+    Parameters
+    ----------
+    str_clean : str
+        Non-blank stripped text.
+    str_field : str
+        Field name, quoted in the error message.
+
+    Returns
+    -------
+    datetime.date
+        The date.
+
+    Raises
+    ------
+    ValueError
+        When the text is neither format.
+    """
+    bool_compact = len(str_clean) == INT_LEN_COMPACT_DATE and str_clean.isdigit()
+    try:
+        return datetime.strptime(str_clean[:10], "%Y%m%d" if bool_compact else "%Y-%m-%d").date()
+    except ValueError as exc:
+        raise ValueError(f"field {str_field!r}: invalid date {str_clean!r}") from exc

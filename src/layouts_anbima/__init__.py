@@ -1,8 +1,11 @@
-"""layouts-anbima package."""
+"""Read the ANBIMA position file (XML 4.01 and 5.0) into one position model and a DataFrame."""
 
 from importlib.metadata import PackageNotFoundError, version
 
-from .main import main
+from layouts_anbima.main import main
+from layouts_anbima.portfolio import Portfolio
+from layouts_anbima.position import TUPLE_DERIVATIVE_TYPES, Position
+from layouts_anbima.reader import Source, positions_frame, read_portfolios, read_positions
 
 
 try:
@@ -14,4 +17,11 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 __all__ = [
     "__version__",
     "main",
+    "Portfolio",
+    "Position",
+    "positions_frame",
+    "read_portfolios",
+    "read_positions",
+    "Source",
+    "TUPLE_DERIVATIVE_TYPES",
 ]

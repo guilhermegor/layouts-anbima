@@ -9,13 +9,13 @@ Exemplos de instalação e de uso desta biblioteca.
 ## Instalação
 
 ```bash
-pip install <package-name>
+pip install layouts-anbima
 ```
 
 Ou com Poetry:
 
 ```bash
-poetry add <package-name>
+poetry add layouts-anbima
 ```
 
 Com um extra opcional, mantenha os extras idênticos nos dois lados:
@@ -32,10 +32,13 @@ Toda linha de `pip install` tem um equivalente em Poetry.
 ## Uso básico
 
 ```python
-from <package_name>.main import main
+from layouts_anbima import read_positions
 
-main()
+df_posicoes = read_positions("FD11222333000181_20261203.xml")
 ```
+
+`read_positions` aceita um caminho, os `bytes` do arquivo ou um stream binário aberto, e
+detecta a versão do layout (4.01 ou 5.0). Veja os [Exemplos](examples.md).
 
 ---
 

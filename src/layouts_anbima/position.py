@@ -1,0 +1,67 @@
+"""One portfolio position, shared by versions 4.01 and 5.0 of the ANBIMA position file."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from layouts_anbima._internal.utils.typing import TypeChecker
+
+
+TUPLE_DERIVATIVE_TYPES = ("FUTU", "OPTN", "SWAP", "FWRD")
+
+
+@dataclass(frozen=True)
+class Position(metaclass=TypeChecker):
+    """One portfolio position, normalised across the layout versions.
+
+    Field names keep the ANBIMA (Portuguese) vocabulary, so a frame column reads the same as
+    the manual.
+
+    Parameters
+    ----------
+    tipo : str
+        ANBIMA level-1 code (``GOVE``, ``CORP``, ``DEBE``, ``EQUI``, ``SHAR``, ``CASH``,
+        ``REAL``, ``LOAN``, ``FUTU``, ``OPTN``, ``SWAP``, ``FWRD``, ``OTHR``).
+    bloco : str
+        Where it came from: the 4.01 element (``futuros``, ``cotas``...) or the 5.0
+        ``TABELA NIVEL 1`` value.
+    codigo : str or None
+        Trading code (ticker, ``codativo``, ``coddeb``, ``ativo`` + ``serie``; the invested
+        fund's CNPJ for quotas).
+    isin : str or None
+        ISIN of the asset.
+    cnpj : str or None
+        Related CNPJ: issuer, invested fund (quotas) or counterparty (swap).
+    quantidade : decimal.Decimal or None
+        Total quantity (available plus pledged, when the layout splits them).
+    preco_unitario : decimal.Decimal or None
+        Unit price.
+    valor : decimal.Decimal or None
+        Signed value. For futures it is ``vltotalpos`` (exposure); for a swap, the asset
+        leg minus the liability leg.
+    lado : str or None
+        ``C`` (long) or ``V`` (short); ``None`` when the layout does not say.
+    vencimento : datetime.date or None
+        Maturity (or exercise date, for flexible options).
+    campos : dict of str to str
+        Every field read from the block, unconverted, for what the model does not normalise.
+    """
+
+    tipo: str
+    bloco: str
+    codigo: str | None = None
+    isin: str | None = None
+    cnpj: str | None = None
+    quantidade: Decimal | None = None
+    preco_unitario: Decimal | None = None
+    valor: Decimal | None = None
+    lado: str | None = None
+    vencimento: date | None = None
+    campos: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def is_derivativo(self) -> bool:
+        """Whether the position is a derivative (future, option, swap or forward)."""
+        return self.tipo in TUPLE_DERIVATIVE_TYPES
