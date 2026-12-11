@@ -1,0 +1,75 @@
+[tool.poetry]
+name = "layouts-anbima"
+version = "0.0.1"
+description = "Leitura do arquivo de posição da ANBIMA (XML 4.01 e 5.0) para um modelo único de posições, sem I/O"
+authors = ["guilhermegor"]
+readme = "README.md"
+license = "MIT"
+homepage = "https://example.com/layouts-anbima"
+repository = "https://github.com/guilhermegor/layouts-anbima"
+keywords = ["layouts-anbima", "python", "library"]
+packages = [{ include = "layouts_anbima", from = "src" }]
+exclude = ["src/**/CLAUDE.md"]
+package-mode = true
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "License :: OSI Approved :: MIT License",
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Libraries",
+]
+
+[tool.poetry.urls]
+"Bug Reports" = "https://github.com/guilhermegor/layouts-anbima/issues"
+"Source" = "https://github.com/guilhermegor/layouts-anbima"
+
+[tool.poetry.dependencies]
+python = ">=3.11,<4.0"
+beartype = ">=0.22"
+pandas = ">=2.1.0"
+numpy = ">=1.22"
+purecalendars = ">=3.0.1"
+openpyxl = ">=3.1.0"
+defusedxml = ">=0.7"
+purepii-br = ">=2.0.0"
+pure-schema-regimes = ">=0.1.0,<0.2"
+
+[tool.poetry.group.dev.dependencies]
+poethepoet = ">=0.35"
+pre-commit = ">=4.1.0"
+pretty-errors = ">=1.2.25"
+commitizen = ">=4.4.1"
+build = ">=1.2.2"
+twine = ">=6.1.0"
+ruff = ">=0.17.5"
+codespell = ">=2.4.1"
+pydocstyle = ">=6.3.0"
+pytest = ">=8.0.0"
+pytest-cov = ">=6.0.0"
+pytest-randomly = ">=3.15.0"
+coverage = ">=7.6.0"
+genbadge = {extras = ["coverage"], version = ">=1.1.0"}
+mypy = ">=1.8.0"
+sqlfluff = ">=3.0.0"
+yamllint = ">=1.35.0"
+shfmt-py = ">=3.7.0"
+shellcheck-py = ">=0.10.0"
+deptry = ">=0.20"
+
+[tool.poetry.group.docs.dependencies]
+mkdocs = ">=1.6.0"
+mkdocs-material = ">=9.5.0"
+pymdown-extensions = ">=10.0"
+mike = ">=2.1.0"
+
+[tool.deptry.per_rule_ignores]
+DEP002 = ["openpyxl"]
+
+[build-system]
+requires = ["poetry-core>=1.7.0"]
+build-backend = "poetry.core.masonry.api"

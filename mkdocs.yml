@@ -1,0 +1,71 @@
+site_name: layouts-anbima
+site_description: "Leitura do arquivo de posição da ANBIMA (XML 4.01 e 5.0) para um modelo único de posições, sem I/O"
+repo_url: https://github.com/guilhermegor/layouts-anbima
+copyright: 'Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>.'
+nav:
+  - Início: index.md
+  - Guia:
+      - Uso: usage.md
+      - Exemplos: examples.md
+  - Referência da API:
+      - Visão geral: api/index.md
+      - Referência: api/reference.md
+  - Projeto:
+      - FAQ: faq.md
+      - Contribuindo: contributing.md
+      - Lançando a 1.0.0: releasing-1-0-0.md
+      - Histórico de mudanças: changelog.md
+      - Incidentes: incidents.md
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+  language: pt-BR
+  logo: assets/logo.png
+  favicon: assets/logo.png
+  palette:
+    - scheme: default
+      primary: custom
+      toggle:
+        icon: material/weather-night
+        name: Alternar para o modo escuro
+    - scheme: slate
+      primary: custom
+      toggle:
+        icon: material/white-balance-sunny
+        name: Alternar para o modo claro
+extra_css:
+  - stylesheets/brand.css
+extra:
+  version:
+    provider: mike
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - tables
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      base_path:
+        - .
+
+exclude_docs: |
+  superpowers/
+  CLAUDE.md
+  AGENTS.md
+  blueprintx-lessons.md
+  dotfiles-dev-lessons.md
+  checkpoints.md
+  blueprintx-lessons.md
+
+validation:
+  nav:
+    omitted_files: warn

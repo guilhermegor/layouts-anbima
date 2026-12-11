@@ -1,0 +1,333 @@
+name: Release to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., 1.2.3, 1.2.3a1, 1.2.3b1, 1.2.3rc1)'
+        required: true
+        type: string
+
+env:
+  PACKAGE_NAME: "layouts-anbima"
+  OWNER: "guilhermegor"
+
+jobs:
+  run_tests:
+    uses: ./.github/workflows/tests.yml
+    secrets: inherit
+
+  details:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      new_version: ${{ steps.release.outputs.new_version }}
+      suffix: ${{ steps.release.outputs.suffix }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Check Ref Type
+        if: github.event_name != 'workflow_dispatch' && github.ref_type != 'tag'
+        run: echo "This is not a tag or workflow_dispatch; exiting"; exit 1
+
+      - name: Validate version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)((a|b|rc)(0|[1-9][0-9]*)|\.post(0|[1-9][0-9]*)|\.dev(0|[1-9][0-9]*))?$ ]]; then
+            echo "::error::Invalid version '$VERSION' — expected PEP 440 MAJOR.MINOR.PATCH with no leading zeroes, optionally followed by exactly one of a<N>/b<N>/rc<N>, .post<N> or .dev<N> (e.g. 1.2.3, 1.2.3rc1, 1.2.3.post1). Rejected: 1.2.3foo1, 1.2.3-rc.1, 01.2.3." >&2
+            exit 1
+          fi
+
+      - name: Extract Tag and Details
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT_NAME" == "workflow_dispatch" ]; then
+            NEW_VERSION="$INPUT_VERSION"
+            SUFFIX=$(printf '%s' "$NEW_VERSION" | grep -oP '(?<=[0-9])(a|b|rc|\.post|\.dev)[0-9]+$' || echo "")
+            TAG_NAME="v$NEW_VERSION"
+          else
+            TAG_NAME=${GITHUB_REF#refs/tags/}
+            NEW_VERSION=$(echo "$TAG_NAME" | awk -F'-' '{print $1}')
+            SUFFIX=$(printf '%s' "$TAG_NAME" | grep -oP '(?<=[0-9])(a|b|rc|\.post|\.dev)[0-9]+$' || echo "")
+          fi
+
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "suffix=$SUFFIX" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Debug Outputs
+        if: ${{ env.RUNNER_DEBUG == '1' }}
+        run: |
+          echo "Version is ${{ steps.release.outputs.new_version }}"
+          echo "Suffix is ${{ steps.release.outputs.suffix }}"
+          echo "Tag name is ${{ steps.release.outputs.tag_name }}"
+
+  check_pypi:
+    needs: details
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      latest_previous_version: ${{ steps.pypi.outputs.latest_previous_version }}
+    steps:
+      - name: Fetch Information from PyPI
+        id: pypi
+        run: |
+          pep440_max() { sed -E 'h; s/\.?dev([0-9]+)/~~dev\1/; s/([0-9])(a|b|rc)([0-9]+)/\1~\2\3/; G; s/\n/\t/' | sort -t "$(printf '\t')" -k1,1V | tail -n 1 | cut -f2; }
+          response=$(curl -s https://pypi.org/pypi/${{ env.PACKAGE_NAME }}/json || echo "{}")
+          latest_previous_version=$(echo "$response" | jq -r '.releases // {} | keys[]' 2>/dev/null | pep440_max)
+          if [ -z "$latest_previous_version" ]; then
+            echo "Package not found on PyPI."
+            latest_previous_version="0.0.0"
+          fi
+          echo "Latest version on PyPI: $latest_previous_version"
+          echo "latest_previous_version=$latest_previous_version" >> $GITHUB_ENV
+          echo "latest_previous_version=$latest_previous_version" >> "$GITHUB_OUTPUT"
+
+      - name: Compare Versions - Exit When Not Greater
+        run: |
+          NEW_VERSION=${{ needs.details.outputs.new_version }}
+          LATEST_VERSION=$latest_previous_version
+          pep440_max() { sed -E 'h; s/\.?dev([0-9]+)/~~dev\1/; s/([0-9])(a|b|rc)([0-9]+)/\1~\2\3/; G; s/\n/\t/' | sort -t "$(printf '\t')" -k1,1V | tail -n 1 | cut -f2; }
+          if [ "$(printf '%s\n' "$LATEST_VERSION" "$NEW_VERSION" | pep440_max)" != "$NEW_VERSION" ] || [ "$NEW_VERSION" == "$LATEST_VERSION" ]; then
+            echo "The new version $NEW_VERSION is not greater than the latest version $LATEST_VERSION on PyPI."
+            exit 1
+          else
+            echo "The new version $NEW_VERSION is greater than the latest version $LATEST_VERSION on PyPI."
+          fi
+
+  release_gate:
+    name: 1.0.0 release gate
+    needs: [details, check_pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fail a 0.x to 1.0.0 release while open issues lack post-1.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEW_VERSION: ${{ needs.details.outputs.new_version }}
+          PREVIOUS_VERSION: ${{ needs.check_pypi.outputs.latest_previous_version }}
+        run: python3 bin/check_release_gate.py --new-version "$NEW_VERSION" --previous-version "$PREVIOUS_VERSION"
+
+  template_residue:
+    name: Template residue gate
+    needs: details
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fail on the placeholder main.py or unreachable vendored utils
+        run: python3 bin/check_template_residue.py --strict
+
+  setup_and_build:
+    needs: [details, check_pypi, release_gate, template_residue, run_tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        python-version: ["3.12"]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set Up Python ${{ matrix.python-version }}
+        id: setup-python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Poetry
+        uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
+        with:
+          virtualenvs-in-project: true
+          virtualenvs-create: true
+          version: 2.1.2
+
+      - name: Load Cached Virtual Environment
+        id: cached-venv
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .venv
+            poetry.lock
+          key: venv-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+
+      - name: Install Dependencies
+        if: steps.cached-venv.outputs.cache-hit != 'true'
+        run: |
+          cp pyproject.toml pyproject.original.toml
+          cat pyproject.original.toml | python -c '
+          import sys, re
+          content = sys.stdin.read()
+          content = re.sub(r".*platform\s*=\s*\"win32\".*", "", content)
+          content = re.sub(r"pywin32\s*=.*\n", "", content)
+          print(content)
+          ' > pyproject.toml
+
+          if ! poetry check --lock; then
+            echo "Lock file is outdated, regenerating..."
+            rm -f poetry.lock
+            poetry lock --no-cache
+          fi
+
+          without_groups=()
+          if grep -q '\[tool.poetry.group.dev\]' pyproject.toml; then
+            without_groups+=("dev")
+          fi
+          if grep -q '\[tool.poetry.group.docs\]' pyproject.toml; then
+            without_groups+=("docs")
+          fi
+          if [ ${#without_groups[@]} -gt 0 ]; then
+            echo "Excluding groups: ${without_groups[*]}"
+            str_without="$(IFS=,; printf '%s' "${without_groups[*]}")"
+            poetry install --no-interaction --no-root --without "$str_without"
+          else
+            echo "No groups to exclude, installing all dependencies"
+            poetry install --no-interaction --no-root
+          fi
+
+          mv pyproject.original.toml pyproject.toml
+          poetry env activate
+
+      - name: Build Package
+        env:
+          POETRY_DYNAMIC_VERSIONING_BYPASS: ${{ needs.details.outputs.new_version }}
+        run: |
+          python -m pip install --upgrade build
+          python -m build
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    name: pypi
+    needs: setup_and_build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: release-pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download Artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+
+  github_release:
+    name: Create GitHub Release
+    needs: [setup_and_build, details]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG_NAME: ${{ needs.details.outputs.tag_name }}
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  deploy_docs:
+    name: Deploy Versioned Docs (mike)
+    needs: [pypi, details]
+    if: needs.details.outputs.suffix == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pages: write
+    env:
+      NEW_VERSION: ${{ needs.details.outputs.new_version }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set Up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.x"
+
+      - name: Install Poetry
+        uses: snok/install-poetry@a783c322200f0519c7926aa6faa857c4e23e9263 # v1.4.2
+        with:
+          virtualenvs-in-project: true
+          virtualenvs-create: true
+
+      - name: Install Docs Dependencies
+        run: poetry install --with docs
+
+      - name: Configure Git Identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Deploy Docs with mike
+        run: |
+          MINOR_VERSION="$(echo "$NEW_VERSION" | cut -d. -f1-2)"
+          poetry run mike deploy --update-aliases --push "$MINOR_VERSION" latest
+          poetry run mike set-default --push latest
+
+      - name: Report GitHub Pages Status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          str_source="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type + ":" + .source.branch + ":" + .source.path' 2>/dev/null || true)"
+          if [ "$str_source" = "legacy:gh-pages:/" ]; then
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null 2>&1; then
+              echo 'Requested a Pages build: pushes made with `GITHUB_TOKEN` do not trigger one.' >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo 'Could not request a Pages build (pushes made with `GITHUB_TOKEN` do not trigger one). Re-run it from Settings > Pages or push a commit to `gh-pages` as a user.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            {
+              echo '### Action required: enable GitHub Pages'
+              echo 'The `gh-pages` branch now exists, but the Pages source is not `gh-pages` at `/`. `GITHUB_TOKEN` cannot change it (the endpoint needs repository admin rights).'
+              echo 'Now run `poe enable_pages` once as a repository admin, or set Settings > Pages > Deploy from a branch > `gh-pages`.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,0 +1,181 @@
+name: Review Threads
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  pull_request_review:
+  pull_request_review_comment:
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+  checks: write
+
+concurrency:
+  group: review-gate-${{ (startsWith(github.event_name, 'pull_request_review') && github.run_id) || github.event.pull_request.number || github.event.issue.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+
+  record-review:
+    name: Record review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    if: startsWith(github.event_name, 'pull_request_review')
+    steps:
+      - run: echo "Review recorded; the Review Threads relay workflow re-runs the gate from the default branch and publishes the check."
+
+  review-gate-runner:
+    name: Review gate runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      head_sha: ${{ steps.head.outputs.sha }}
+      gate_outcome: ${{ steps.gate.outcome }}
+      head_stable: ${{ steps.stable.outputs.stable }}
+    if: >-
+      !startsWith(github.event_name, 'pull_request_review') &&
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request != null)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Resolve the head SHA once, before the gate runs
+        id: head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          str_head=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')
+          [ -n "$str_head" ] || { echo "::error::could not resolve head SHA for PR ${PR_NUMBER}"; exit 1; }
+          echo "sha=$str_head" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet pyyaml
+
+      - name: Every review thread is answered and resolved
+        id: gate
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          REVIEW_THREADS_REQUIRE_RESOLVED: "1"
+          EVALUATED_HEAD: ${{ steps.head.outputs.sha }}
+          CHECKED_HEAD_FILE: ${{ runner.temp }}/checked_head
+        run: python bin/check_review_threads.py
+
+      - name: Confirm the head did not move while the gate ran
+        id: stable
+        if: "!cancelled() && steps.head.outcome == 'success'"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          STR_HEAD: ${{ steps.head.outputs.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          str_now=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha' 2>/dev/null) || str_now=""
+          if [ "$str_now" = "$STR_HEAD" ]; then echo "stable=true" >> "$GITHUB_OUTPUT"; else echo "stable=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Fail loudly when no head SHA was read
+        if: "!cancelled() && steps.head.outputs.sha == ''"
+        run: |
+          echo "::error::no head SHA was read, so no check-run was posted for the required check"
+          exit 1
+
+      - name: Post the required result as a check-run on the PR head
+        if: "!cancelled() && steps.head.outputs.sha != ''"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          EVALUATED_HEAD: ${{ steps.head.outputs.sha }}
+          CHECKED_HEAD_FILE: ${{ runner.temp }}/checked_head
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          str_conclusion=failure
+          str_title="Unanswered or unresolved review threads"
+          if [ "$GATE_OUTCOME" = "success" ]; then
+            str_conclusion=success
+            str_title="Every review thread is answered and resolved"
+          fi
+          if [ "$str_conclusion" = success ] && [ "$(cat "$CHECKED_HEAD_FILE" 2>/dev/null)" != "$EVALUATED_HEAD" ]; then
+            str_conclusion=failure
+            str_title="Gate evaluated a different head than the one read at start"
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/check-runs" -X POST \
+            -f name="Review threads answered" \
+            -f head_sha="$EVALUATED_HEAD" \
+            -f status=completed \
+            -f conclusion="$str_conclusion" \
+            -f details_url="$RUN_URL" \
+            -f "output[title]=$str_title" \
+            -f "output[summary]=Gate outcome: ${GATE_OUTCOME:-did not run}. Run: $RUN_URL"
+
+      - name: Fail this job when the gate did not pass
+        if: steps.gate.outcome != 'success'
+        run: exit 1
+
+  publish-app-check:
+    name: Publish the review-gate App check
+    needs: review-gate-runner
+    if: "!cancelled() && needs.review-gate-runner.result != 'skipped'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    concurrency:
+      group: review-app-check-${{ github.event.pull_request.number || github.event.issue.number }}-${{ needs.review-gate-runner.outputs.head_sha }}
+      cancel-in-progress: false
+    env:
+      REVIEW_APP_CONFIGURED: ${{ (vars.REVIEW_APP_CLIENT_ID != '' || secrets.REVIEW_APP_CLIENT_ID != '') && secrets.REVIEW_APP_PRIVATE_KEY != '' }}
+    steps:
+      - name: Fail when the gate job produced no head SHA
+        if: "env.REVIEW_APP_CONFIGURED == 'true' && needs.review-gate-runner.outputs.head_sha == ''"
+        run: echo "::error::the gate job resolved no head SHA, so no App check was published" && exit 1
+
+      - name: Review-gate App not configured, check stays on GITHUB_TOKEN
+        if: env.REVIEW_APP_CONFIGURED != 'true'
+        run: echo "::notice::REVIEW_APP_CLIENT_ID (variable or secret) / REVIEW_APP_PRIVATE_KEY (secret) not set or not available to this run (fork and Dependabot pull_request runs get no secrets), skipping the GitHub App check publisher (blueprintx#1318)"
+
+      - name: Mint the review-gate App token (only when the App is configured)
+        id: app
+        if: "env.REVIEW_APP_CONFIGURED == 'true' && needs.review-gate-runner.outputs.head_sha != ''"
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.REVIEW_APP_CLIENT_ID || secrets.REVIEW_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
+          permission-checks: write
+
+      - name: Publish the check run from the review-gate App
+        if: "env.REVIEW_APP_CONFIGURED == 'true' && steps.app.outcome == 'success'"
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          STR_HEAD: ${{ needs.review-gate-runner.outputs.head_sha }}
+          GATE_OUTCOME: ${{ needs.review-gate-runner.outputs.gate_outcome }}
+          HEAD_STABLE: ${{ needs.review-gate-runner.outputs.head_stable }}
+          JOB_RESULT: ${{ needs.review-gate-runner.result }}
+        run: |
+          set -euo pipefail
+          str_conclusion=failure
+          if [ "$GATE_OUTCOME" = success ] && [ "$HEAD_STABLE" = true ] && [ "$JOB_RESULT" = success ]; then str_conclusion=success; fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/check-runs" \
+            -f name="Review threads answered" -f head_sha="$STR_HEAD" \
+            -f details_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            -f status=completed -f conclusion="$str_conclusion" \
+            -f "output[title]=Review threads answered" \
+            -f "output[summary]=Published by the review-gate GitHub App (gate step: ${GATE_OUTCOME}, head unchanged: ${HEAD_STABLE:-unknown})"
