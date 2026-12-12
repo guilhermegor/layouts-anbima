@@ -1,0 +1,161 @@
+"""Unit tests for the 4.01 block mappings, block coverage and layout robustness."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from layouts_anbima import Position, read_portfolios
+from layouts_anbima._internal.utils.anbima_401 import DICT_BLOCKS
+
+
+PATH_DATA = Path(__file__).resolve().parent / "data"
+PATH_BLOCKS = PATH_DATA / "posicao_401_blocos.xml"
+PATH_FUND = PATH_DATA / "posicao_401_fundo.xml"
+PATH_50 = PATH_DATA / "posicao_50_fundo.xml"
+
+
+def _position(str_bloco: str) -> Position:
+    """Return the position read from ``str_bloco`` in the blocks fixture.
+
+    Parameters
+    ----------
+    str_bloco : str
+        4.01 block name.
+
+    Returns
+    -------
+    Position
+        The position read from that block.
+    """
+    return {cls_p.bloco: cls_p for cls_p in read_portfolios(PATH_BLOCKS)[0].posicoes}[str_bloco]
+
+
+@pytest.mark.parametrize(
+    ("str_bloco", "str_attr", "obj_expected"),
+    [
+        ("titprivado", "tipo", "CORP"),
+        ("titprivado", "codigo", "CP01"),
+        ("titprivado", "cnpj", "88999000000118"),
+        ("titprivado", "quantidade", Decimal("12")),
+        ("titprivado", "valor", Decimal("1206.00")),
+        ("titprivado", "vencimento", date(2029, 1, 1)),
+        ("debenture", "tipo", "DEBE"),
+        ("debenture", "codigo", "DEBE11"),
+        ("debenture", "cnpj", "99000111000109"),
+        ("debenture", "valor", Decimal("5000.00")),
+        ("acoes", "tipo", "EQUI"),
+        ("acoes", "codigo", "PETR4"),
+        ("acoes", "quantidade", Decimal("100")),
+        ("acoes", "valor", Decimal("3000.00")),
+        ("acoes", "vencimento", None),
+        ("opcoesacoes", "tipo", "OPTN"),
+        ("opcoesacoes", "codigo", "PETRA1"),
+        ("opcoesacoes", "quantidade", Decimal("50")),
+        ("opcoesacoes", "valor", Decimal("250.00")),
+        ("opcoesacoes", "vencimento", date(2027, 1, 15)),
+        ("opcoesderiv", "codigo", "DI1F27"),
+        ("opcoesderiv", "quantidade", Decimal("5")),
+        ("opcoesderiv", "valor", Decimal("400.00")),
+        ("opcoesderiv", "vencimento", date(2027, 1, 4)),
+        ("opcoesflx", "codigo", "USD"),
+        ("opcoesflx", "quantidade", Decimal("3")),
+        ("opcoesflx", "valor", Decimal("90.00")),
+        ("opcoesflx", "vencimento", date(2027, 2, 10)),
+        ("opcoesmoedasotc", "codigo", "OTC01"),
+        ("opcoesmoedasotc", "quantidade", Decimal("7")),
+        ("opcoesmoedasotc", "valor", Decimal("70.00")),
+        ("termorv", "tipo", "FWRD"),
+        ("termorv", "codigo", "VALE3"),
+        ("termorv", "quantidade", Decimal("20")),
+        ("termorv", "valor", Decimal("600.00")),
+        ("termorf", "tipo", "FWRD"),
+        ("termorf", "quantidade", Decimal("8")),
+        ("termorf", "valor", Decimal("800.00")),
+        ("termorf", "vencimento", date(2027, 5, 1)),
+        ("forwardsmoedas", "tipo", "FWRD"),
+        ("forwardsmoedas", "valor", Decimal("55.50")),
+        ("forwardsmoedas", "vencimento", date(2027, 6, 1)),
+        ("imoveis", "tipo", "REAL"),
+        ("imoveis", "cnpj", "12000111000100"),
+        ("imoveis", "valor", Decimal("900000.00")),
+        ("participacoes", "tipo", "OTHR"),
+        ("participacoes", "codigo", "13000111000100"),
+        ("participacoes", "valor", Decimal("12.34")),
+        ("fidc", "tipo", "OTHR"),
+        ("fidc", "valor", Decimal("56.78")),
+    ],
+)
+def test_read_401_every_remaining_block_maps_its_manual_fields(
+    str_bloco: str, *, str_attr: str, obj_expected: object
+) -> None:
+    """Each block of the blocks fixture maps the field names the ANBIMA manual defines.
+
+    Parameters
+    ----------
+    str_bloco : str
+        4.01 block name.
+    str_attr : str
+        Position attribute.
+    obj_expected : object
+        Expected value.
+    """
+    assert getattr(_position(str_bloco), str_attr) == obj_expected
+
+
+def test_read_401_fixtures_exercise_every_mapped_block() -> None:
+    """The two fixtures together hold exactly the blocks of ``DICT_BLOCKS``."""
+    set_blocks = {
+        cls_p.bloco
+        for path_file in (PATH_FUND, PATH_BLOCKS)
+        for cls_portfolio in read_portfolios(path_file)
+        for cls_p in cls_portfolio.posicoes
+    }
+    assert set_blocks == set(DICT_BLOCKS)
+
+
+def test_read_401_future_value_is_the_daily_adjustment() -> None:
+    """A future's ``valor`` is ``vlajuste``, the amount the header adds to its assets."""
+    cls_future = {p.bloco: p for p in read_portfolios(PATH_FUND)[0].posicoes}["futuros"]
+    assert cls_future.valor == Decimal("-1500.00")
+
+
+def test_read_401_future_value_agrees_with_the_50_reader() -> None:
+    """The 4.01 and 5.0 futures of the synthetic files carry the same ``valor``."""
+    cls_future = {p.bloco: p for p in read_portfolios(PATH_FUND)[0].posicoes}["futuros"]
+    assert cls_future.valor == read_portfolios(PATH_50)[0].posicoes[1].valor
+
+
+def test_read_401_future_notional_stays_in_the_raw_fields() -> None:
+    """The notional ``vltotalpos`` is not lost, it stays in ``campos``."""
+    cls_future = {p.bloco: p for p in read_portfolios(PATH_FUND)[0].posicoes}["futuros"]
+    assert cls_future.campos["vltotalpos"] == "-2750000.00"
+
+
+def test_read_401_unknown_block_is_rejected_by_name() -> None:
+    """A block that is neither mapped nor a known non-position one raises, never vanishes."""
+    bytes_xml = PATH_FUND.read_bytes().replace(b"<despesas>", b"<novobloco>", 1)
+    with pytest.raises(ValueError, match="novobloco"):
+        read_portfolios(bytes_xml.replace(b"</despesas>", b"</novobloco>", 1))
+
+
+def test_read_401_default_namespace_is_read_like_none() -> None:
+    """A default ``xmlns`` on the root does not change what is read."""
+    bytes_xml = PATH_FUND.read_bytes().replace(
+        b"<arquivoposicao_4_01>", b'<arquivoposicao_4_01 xmlns="urn:anbima:posicao">'
+    )
+    assert read_portfolios(bytes_xml) == read_portfolios(PATH_FUND)
+
+
+def test_read_401_quota_value_is_exact_beyond_28_digits() -> None:
+    """Quantity times price is not rounded to the default 28 significant digits."""
+    bytes_xml = (
+        PATH_FUND.read_bytes()
+        .replace(b"<qtdisponivel>100.500000000", b"<qtdisponivel>12345678901234567.123456789")
+        .replace(b"<puposicao>2.00000000", b"<puposicao>98765432101.12345678")
+    )
+    cls_quota = {p.bloco: p for p in read_portfolios(bytes_xml)[0].posicoes}["cotas"]
+    assert cls_quota.valor == Decimal("1219326311262155082069958736.06873952663907942")
