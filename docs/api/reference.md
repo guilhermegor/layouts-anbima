@@ -92,7 +92,7 @@ API de leitura.
 | `titpublico`, `titprivado`, `debenture`, `acoes` | `GOVE`, `CORP`, `DEBE`, `EQUI` | disponível + em garantia |
 | `opcoesacoes`, `opcoesderiv`, `opcoesflx`, `opcoesmoedasotc` | `OPTN` | `valorfinanceiro` |
 | `termorv`, `termorf`, `forwardsmoedas` | `FWRD` | valor financeiro do bloco |
-| `futuros` | `FUTU` | `vltotalpos` (exposição) |
+| `futuros` | `FUTU` | `vlajuste` (ajuste diário; o nocional `vltotalpos` fica em `campos`) |
 | `swap` | `SWAP` | ponta ativa − ponta passiva |
 | `caixa` | `CASH` | `saldo` |
 | `cotas` | `SHAR` | quantidade × preço unitário |
@@ -100,4 +100,5 @@ API de leitura.
 | `participacoes`, `fidc` | `OTHR` | `valorfinanceiro` |
 
 Blocos que não são posição (`header`, `despesas`, `outrasdespesas`, `provisao`, `corretagem`,
-`partplanprev`) ficam de fora.
+`partplanprev`) ficam de fora. Qualquer outro bloco é rejeitado com `ValueError`, para que
+nenhuma posição suma em silêncio.
