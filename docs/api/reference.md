@@ -1,44 +1,85 @@
 # **Referência da API**
 
-Interface pública desta biblioteca.
+Interface pública desta biblioteca. Tudo o que está aqui é importável direto do pacote:
+`from layouts_anbima import read_positions`.
 
-> **Veja também:** [Uso](../usage.md)
-
----
-
-## Módulo: `main`
-
-Módulo de ponto de entrada. Estenda-o com as funções públicas da sua biblioteca.
-
-### `main() -> None`
-
-Executa o ponto de entrada da biblioteca. Troque o corpo pela lógica de nível superior do seu projeto.
-
-```python
-from <package_name>.main import main
-
-main()
-```
+> **Veja também:** [Uso](../usage.md) · [Exemplos](../examples.md)
 
 ---
 
-## Adicionando novos módulos
+## Leitura
 
-Coloque os novos módulos em `src/<package_name>/`. Exporte os símbolos públicos em `src/<package_name>/__init__.py` para que quem usa a biblioteca possa fazer:
+### `read_portfolios(source: Source) -> list[Portfolio]`
 
-```python
-from <package_name> import my_function
-```
+Lê um arquivo de posição ANBIMA, versão 4.01 ou 5.0, e devolve uma `Portfolio` por fundo ou
+carteira administrada do arquivo. A versão é detectada pela raiz do XML.
 
-Siga a convenção de uma classe por arquivo: funções utilitárias sem estado compartilhado ficam no nível do módulo, e não dentro de uma classe.
+- **4.01:** raiz `arquivoposicao_4_01`, com elementos `fundo` e `carteira`.
+- **5.0:** ISO 20022 `semt.003.001.04` com o cabeçalho `head.001.001.01` e a extensão
+  `BalanceForSubAccountBrazil`. A raiz varia entre emissores (`PosicaoAtivosCarteira`,
+  `GalgoAssBalStmt`), então os elementos são procurados pelo nome local.
+
+Levanta `ValueError` quando o XML não é nenhum dos dois layouts, ou quando um campo traz um
+número ou uma data inválidos (a mensagem cita o campo).
+
+### `read_positions(source: Source) -> pandas.DataFrame`
+
+Atalho para `positions_frame(read_portfolios(source))`.
+
+### `positions_frame(list_portfolios: Iterable[Portfolio]) -> pandas.DataFrame`
+
+Achata as carteiras em uma linha por posição. As colunas são as da carteira (`versao`,
+`tipo_carteira`, `cnpj_carteira`, `nome_carteira`, `data_posicao`, `patrimonio_liquido`),
+seguidas dos campos de `Position` e de `is_derivativo`. Valores ficam em `Decimal`, datas em
+`datetime.date` e `is_derivativo` em `bool`.
+
+### `Source`
+
+O que `read_portfolios` aceita: `str` ou `pathlib.Path` (caminho do arquivo), `bytes` (o
+conteúdo) ou um stream binário aberto (`io.BufferedIOBase`, como `open(..., "rb")` ou
+`io.BytesIO`). O pacote não baixa nem grava arquivos.
 
 ---
 
-## Convenções
+## Modelo
 
-| Convenção | Regra |
-|-----------|-------|
-| Type hints | Obrigatórias em todas as funções públicas, inclusive o retorno `-> None` |
-| Docstrings | Estilo NumPy; explique o *porquê*, não o *quê* |
-| Nomes de variáveis | Com prefixo de tipo (`str_`, `list_`, `cls_`, `dict_`, …) |
-| Testes | `unittest`; uma asserção por teste; nome no formato `test_<unit>_<scenario>_<expected>` |
+### `Portfolio`
+
+Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
+`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
+`posicoes` (tupla de `Position`, na ordem do arquivo).
+
+### `Position`
+
+Uma posição normalizada entre as versões: `tipo` (código ANBIMA de nível 1), `bloco` (origem
+no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, `lado` (`C` ou
+`V`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
+diz se o `tipo` está em `TUPLE_DERIVATIVE_TYPES`.
+
+### `TUPLE_DERIVATIVE_TYPES`
+
+Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD`.
+
+---
+
+## Placeholder `main`
+
+`main()` é o exemplo herdado do template e será removido antes da 1.0.0. Não faz parte da
+API de leitura.
+
+## Mapeamento da 4.01
+
+| Bloco | `tipo` | `valor` |
+|-------|--------|---------|
+| `titpublico`, `titprivado`, `debenture`, `acoes` | `GOVE`, `CORP`, `DEBE`, `EQUI` | disponível + em garantia |
+| `opcoesacoes`, `opcoesderiv`, `opcoesflx`, `opcoesmoedasotc` | `OPTN` | `valorfinanceiro` |
+| `termorv`, `termorf`, `forwardsmoedas` | `FWRD` | valor financeiro do bloco |
+| `futuros` | `FUTU` | `vltotalpos` (exposição) |
+| `swap` | `SWAP` | ponta ativa − ponta passiva |
+| `caixa` | `CASH` | `saldo` |
+| `cotas` | `SHAR` | quantidade × preço unitário |
+| `imoveis` | `REAL` | `valorcontabil` |
+| `participacoes`, `fidc` | `OTHR` | `valorfinanceiro` |
+
+Blocos que não são posição (`header`, `despesas`, `outrasdespesas`, `provisao`, `corretagem`,
+`partplanprev`) ficam de fora.

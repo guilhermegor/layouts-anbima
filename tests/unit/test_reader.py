@@ -1,0 +1,373 @@
+"""Unit tests for the ANBIMA position-file readers (4.01 and 5.0).
+
+The XML under ``tests/unit/data`` is synthetic: fictitious CNPJs, names and values written to
+exercise every mapped block. Real position files are private and never enter the repository.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from layouts_anbima import (
+    Portfolio,
+    Position,
+    positions_frame,
+    read_portfolios,
+    read_positions,
+)
+
+
+PATH_DATA = Path(__file__).resolve().parent / "data"
+PATH_401 = PATH_DATA / "posicao_401_fundo.xml"
+PATH_50 = PATH_DATA / "posicao_50_fundo.xml"
+
+
+def _position_401(str_bloco: str) -> Position:
+    """Return the position of the synthetic 4.01 fund that came from ``str_bloco``.
+
+    Parameters
+    ----------
+    str_bloco : str
+        4.01 block name.
+
+    Returns
+    -------
+    Position
+        The position read from that block.
+    """
+    return {p.bloco: p for p in read_portfolios(PATH_401)[0].posicoes}[str_bloco]
+
+
+@pytest.fixture
+def list_portfolios_401() -> list[Portfolio]:
+    """Return the portfolios of the synthetic 4.01 file.
+
+    Returns
+    -------
+    list of Portfolio
+        The fund, then the managed portfolio.
+    """
+    return read_portfolios(PATH_401)
+
+
+@pytest.fixture
+def cls_portfolio_50() -> Portfolio:
+    """Return the only portfolio of the synthetic 5.0 file.
+
+    Returns
+    -------
+    Portfolio
+        The fund statement.
+    """
+    (cls_portfolio,) = read_portfolios(PATH_50)
+    return cls_portfolio
+
+
+@pytest.fixture
+def df_positions() -> pd.DataFrame:
+    """Return the positions frame of both synthetic files.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Five 4.01 fund positions, one 4.01 portfolio position and two 5.0 positions.
+    """
+    return positions_frame([*read_portfolios(PATH_401), *read_portfolios(PATH_50)])
+
+
+def test_read_401_fundo_and_carteira_become_portfolios_in_file_order(
+    list_portfolios_401: list[Portfolio],
+) -> None:
+    """Both ``fundo`` and ``carteira`` become portfolios, in file order.
+
+    Parameters
+    ----------
+    list_portfolios_401 : list of Portfolio
+        Portfolios of the 4.01 file.
+    """
+    assert [(p.tipo_carteira, p.cnpj) for p in list_portfolios_401] == [
+        ("fundo", "11222333000181"),
+        ("carteira", "12345678909"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("str_attr", "obj_expected"),
+    [
+        ("versao", "4.01"),
+        ("data_posicao", date(2026, 12, 3)),
+        ("patrimonio_liquido", Decimal("1234567.89")),
+        ("valor_cota", Decimal("1.234567890")),
+        ("cnpj_gestor", "33444555000163"),
+        ("cnpj_administrador", "22333444000172"),
+    ],
+)
+def test_read_401_header_field_is_typed_exactly(
+    list_portfolios_401: list[Portfolio], *, str_attr: str, obj_expected: object
+) -> None:
+    """Header dates and amounts are typed exactly.
+
+    Parameters
+    ----------
+    list_portfolios_401 : list of Portfolio
+        Portfolios of the 4.01 file.
+    str_attr : str
+        Portfolio attribute.
+    obj_expected : object
+        Expected value.
+    """
+    assert getattr(list_portfolios_401[0], str_attr) == obj_expected
+
+
+def test_read_401_non_position_blocks_are_skipped(list_portfolios_401: list[Portfolio]) -> None:
+    """``despesas`` and ``provisao`` are not positions.
+
+    Parameters
+    ----------
+    list_portfolios_401 : list of Portfolio
+        Portfolios of the 4.01 file.
+    """
+    assert [p.bloco for p in list_portfolios_401[0].posicoes] == [
+        "titpublico",
+        "cotas",
+        "futuros",
+        "swap",
+        "caixa",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("str_bloco", "str_attr", "obj_expected"),
+    [
+        ("titpublico", "tipo", "GOVE"),
+        ("titpublico", "codigo", "210100"),
+        ("titpublico", "quantidade", Decimal("31")),
+        ("titpublico", "valor", Decimal("620000.00")),
+        ("titpublico", "vencimento", date(2028, 9, 1)),
+        ("cotas", "tipo", "SHAR"),
+        ("cotas", "cnpj", "55666777000145"),
+        ("cotas", "valor", Decimal("201.000000000000000000")),
+        ("futuros", "tipo", "FUTU"),
+        ("futuros", "codigo", "DOLF27"),
+        ("futuros", "lado", "V"),
+        ("swap", "valor", Decimal("-250000.50")),
+        ("swap", "vencimento", date(2033, 1, 3)),
+        ("swap", "cnpj", "77888999000127"),
+    ],
+)
+def test_read_401_block_maps_onto_the_common_model(
+    str_bloco: str, *, str_attr: str, obj_expected: object
+) -> None:
+    """Each block maps its own fields onto the common model.
+
+    Parameters
+    ----------
+    str_bloco : str
+        4.01 block name.
+    str_attr : str
+        Position attribute.
+    obj_expected : object
+        Expected value.
+    """
+    assert getattr(_position_401(str_bloco), str_attr) == obj_expected
+
+
+def test_read_401_raw_fields_keep_the_hedge_flag() -> None:
+    """Fields the model does not normalise stay available in ``campos``."""
+    assert _position_401("futuros").campos["hedge"] == "S"
+
+
+def test_read_401_only_derivative_blocks_are_derivatives(
+    list_portfolios_401: list[Portfolio],
+) -> None:
+    """Only futures, options, swaps and forwards are derivatives.
+
+    Parameters
+    ----------
+    list_portfolios_401 : list of Portfolio
+        Portfolios of the 4.01 file.
+    """
+    assert [p.bloco for p in list_portfolios_401[0].posicoes if p.is_derivativo] == [
+        "futuros",
+        "swap",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("str_attr", "obj_expected"),
+    [
+        ("versao", "5.0"),
+        ("tipo_carteira", "fundo"),
+        ("cnpj", "11222333000181"),
+        ("nome", "FUNDO SINTETICO PREV FIM"),
+        ("data_posicao", date(2026, 12, 3)),
+        ("patrimonio_liquido", Decimal("1234567.89")),
+        ("valor_cota", Decimal("1234.56789")),
+    ],
+)
+def test_read_50_header_maps_to_portfolio_fields(
+    cls_portfolio_50: Portfolio, *, str_attr: str, obj_expected: object
+) -> None:
+    """The 5.0 statement header maps to the same portfolio fields.
+
+    Parameters
+    ----------
+    cls_portfolio_50 : Portfolio
+        The 5.0 fund statement.
+    str_attr : str
+        Portfolio attribute.
+    obj_expected : object
+        Expected value.
+    """
+    assert getattr(cls_portfolio_50, str_attr) == obj_expected
+
+
+@pytest.mark.parametrize(
+    ("int_index", "str_attr", "obj_expected"),
+    [
+        (0, "tipo", "SHAR"),
+        (0, "cnpj", "55666777000145"),
+        (0, "valor", Decimal("201.00")),
+        (0, "is_derivativo", False),
+        (1, "tipo", "FUTU"),
+        (1, "codigo", "DOLF27"),
+        (1, "lado", "V"),
+        (1, "valor", Decimal("-1500.00")),
+        (1, "vencimento", date(2027, 1, 4)),
+        (1, "is_derivativo", True),
+    ],
+)
+def test_read_50_position_maps_onto_the_common_model(
+    cls_portfolio_50: Portfolio, *, int_index: int, str_attr: str, obj_expected: object
+) -> None:
+    """Level-1 type, code priority, side and signed value come from the 5.0 tree.
+
+    Parameters
+    ----------
+    cls_portfolio_50 : Portfolio
+        The 5.0 fund statement.
+    int_index : int
+        Position index in the statement.
+    str_attr : str
+        Position attribute.
+    obj_expected : object
+        Expected value.
+    """
+    assert getattr(cls_portfolio_50.posicoes[int_index], str_attr) == obj_expected
+
+
+def test_read_50_other_ids_are_kept_by_type(cls_portfolio_50: Portfolio) -> None:
+    """Each ``OthrId`` is kept in ``campos`` under its type.
+
+    Parameters
+    ----------
+    cls_portfolio_50 : Portfolio
+        The 5.0 fund statement.
+    """
+    assert cls_portfolio_50.posicoes[1].campos["OthrId:BVMF"] == "DOL"
+
+
+@pytest.mark.parametrize("path_file", [PATH_401, PATH_50])
+@pytest.mark.parametrize(
+    "fn_source",
+    [
+        str,
+        lambda path: path,
+        lambda path: path.read_bytes(),
+        lambda path: BytesIO(path.read_bytes()),
+    ],
+    ids=["str", "path", "bytes", "binary-stream"],
+)
+def test_read_portfolios_every_source_type_reads_the_same(
+    path_file: Path, *, fn_source: Callable[[Path], object]
+) -> None:
+    """``str``, ``Path``, ``bytes`` and a binary stream give the same portfolios.
+
+    Parameters
+    ----------
+    path_file : pathlib.Path
+        Synthetic file.
+    fn_source : Callable
+        Turns the path into the source type under test.
+    """
+    assert read_portfolios(fn_source(path_file)) == read_portfolios(path_file)
+
+
+def test_positions_frame_one_row_per_position(df_positions: pd.DataFrame) -> None:
+    """The frame has one row per position of every portfolio.
+
+    Parameters
+    ----------
+    df_positions : pandas.DataFrame
+        Frame of both synthetic files.
+    """
+    assert len(df_positions) == 5 + 1 + 2
+
+
+def test_positions_frame_derivative_flag_is_bool(df_positions: pd.DataFrame) -> None:
+    """``is_derivativo`` is a real boolean column.
+
+    Parameters
+    ----------
+    df_positions : pandas.DataFrame
+        Frame of both synthetic files.
+    """
+    assert df_positions["is_derivativo"].dtype == bool
+
+
+def test_positions_frame_counts_three_derivatives(df_positions: pd.DataFrame) -> None:
+    """The 4.01 future and swap and the 5.0 future are flagged.
+
+    Parameters
+    ----------
+    df_positions : pandas.DataFrame
+        Frame of both synthetic files.
+    """
+    assert int(df_positions["is_derivativo"].sum()) == 3
+
+
+def test_positions_frame_amounts_stay_decimal(df_positions: pd.DataFrame) -> None:
+    """Amounts keep their exact ``Decimal`` type in the frame.
+
+    Parameters
+    ----------
+    df_positions : pandas.DataFrame
+        Frame of both synthetic files.
+    """
+    assert isinstance(df_positions.loc[0, "valor"], Decimal)
+
+
+def test_positions_frame_leaves_raw_fields_out(df_positions: pd.DataFrame) -> None:
+    """The raw ``campos`` stay on the model, out of the frame.
+
+    Parameters
+    ----------
+    df_positions : pandas.DataFrame
+        Frame of both synthetic files.
+    """
+    assert "campos" not in df_positions.columns
+
+
+def test_read_positions_equals_frame_of_portfolios() -> None:
+    """``read_positions`` equals ``positions_frame(read_portfolios(...))``."""
+    assert read_positions(PATH_50).equals(positions_frame(read_portfolios(PATH_50)))
+
+
+def test_read_portfolios_unknown_root_is_rejected() -> None:
+    """An XML that is neither layout fails loudly."""
+    with pytest.raises(ValueError, match="is not an ANBIMA position file"):
+        read_portfolios(b"<outra><coisa/></outra>")
+
+
+def test_read_portfolios_invalid_number_names_the_field() -> None:
+    """A malformed amount raises instead of becoming a silent blank."""
+    bytes_xml = PATH_401.read_bytes().replace(b"<patliq>1234567.89", b"<patliq>12,5")
+    with pytest.raises(ValueError, match="patliq"):
+        read_portfolios(bytes_xml)
