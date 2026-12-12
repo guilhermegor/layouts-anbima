@@ -406,3 +406,17 @@ def test_read_portfolios_validate_names_element_and_line(tmp_path: Path) -> None
     bytes_bad = PATH_401.read_bytes().replace(bytes_end, b"<bogus/>" + bytes_end)
     with pytest.raises(ValueError, match=r"line \d+: .*bogus"):
         read_portfolios(bytes_bad, validate=True, schema_dir=str(tmp_path))
+
+
+def test_read_portfolios_validate_names_a_missing_schema(tmp_path: Path) -> None:
+    """A schema missing from ``schema_dir`` raises a ValueError that names the file."""
+    pytest.importorskip("lxml")
+    with pytest.raises(ValueError, match="sPosicao_401.xsd"):
+        read_portfolios(PATH_401, validate=True, schema_dir=tmp_path)
+
+
+def test_read_positions_validates_when_asked(tmp_path: Path) -> None:
+    """``read_positions`` forwards ``validate`` and ``schema_dir`` to the reader."""
+    pytest.importorskip("lxml")
+    with pytest.raises(ValueError, match="sPosicao_401.xsd"):
+        read_positions(PATH_401, validate=True, schema_dir=tmp_path)

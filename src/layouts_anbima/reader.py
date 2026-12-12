@@ -58,8 +58,8 @@ def read_portfolios(
     ------
     ValueError
         When the XML is neither layout, a field holds an invalid number or date, the file
-        fails XSD validation (the message lists each error with its line), or ``validate`` is
-        true without ``schema_dir``.
+        fails XSD validation (the message lists each error with its line), the XSD cannot be
+        loaded (the message names the file), or ``validate`` is true without ``schema_dir``.
     ImportError
         When ``validate`` is true and ``lxml`` is not installed.
 
@@ -121,22 +121,28 @@ def positions_frame(list_portfolios: Iterable[Portfolio]) -> pd.DataFrame:
 
 
 @type_checker
-def read_positions(source: Source) -> pd.DataFrame:
+def read_positions(
+    source: Source, *, validate: bool = False, schema_dir: str | Path | None = None
+) -> pd.DataFrame:
     """Read an ANBIMA position file straight into the positions frame.
 
     Parameters
     ----------
     source : Source
         As in :func:`read_portfolios`.
+    validate : bool
+        As in :func:`read_portfolios`.
+    schema_dir : str or pathlib.Path, optional
+        As in :func:`read_portfolios`.
 
     Returns
     -------
     pandas.DataFrame
-        ``positions_frame(read_portfolios(source))``.
+        ``positions_frame(read_portfolios(source, ...))``.
 
     Raises
     ------
     ValueError
         As in :func:`read_portfolios`.
     """
-    return positions_frame(read_portfolios(source))
+    return positions_frame(read_portfolios(source, validate=validate, schema_dir=schema_dir))

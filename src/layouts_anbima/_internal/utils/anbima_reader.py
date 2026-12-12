@@ -6,7 +6,8 @@ position file is an external input (entity expansion, external entity resolution
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
 from dataclasses import fields
 from io import BufferedIOBase
 from pathlib import Path
@@ -94,6 +95,34 @@ def _load_etree() -> ModuleType:
     return etree
 
 
+@contextmanager
+@type_checker
+def _schema_load_errors(*, etree: ModuleType, path_schema: Path) -> Generator[None]:
+    """Turn an unreadable or invalid XSD into a ``ValueError`` that names the file.
+
+    Parameters
+    ----------
+    etree : types.ModuleType
+        The ``lxml.etree`` module.
+    path_schema : pathlib.Path
+        The entry XSD.
+
+    Yields
+    ------
+    None
+        Control, while the schema is loaded.
+
+    Raises
+    ------
+    ValueError
+        When the schema or one it imports cannot be read or parsed.
+    """
+    try:
+        yield
+    except (OSError, etree.LxmlError) as err:
+        raise ValueError(f"cannot load the XSD {path_schema}: {err}") from err
+
+
 @type_checker
 def validate_xml(bytes_xml: bytes, *, path_schema: Path) -> None:
     """Validate a document against an XSD, with ``lxml`` and no entity or network access.
@@ -112,11 +141,13 @@ def validate_xml(bytes_xml: bytes, *, path_schema: Path) -> None:
     Raises
     ------
     ValueError
-        When the document does not conform; the message lists each error with its line.
+        When the document does not conform, or the schema or one it imports cannot be read
+        or parsed; the message names the schema file or lists each error with its line.
     """
     etree = _load_etree()
     parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False)
-    schema = etree.XMLSchema(etree.parse(str(path_schema), parser))
+    with _schema_load_errors(etree=etree, path_schema=path_schema):
+        schema = etree.XMLSchema(etree.parse(str(path_schema), parser))
     if not schema.validate(etree.fromstring(bytes_xml, parser)):
         list_errors = [f"line {err.line}: {err.message}" for err in schema.error_log]
         raise ValueError("XSD validation failed:\n" + "\n".join(list_errors))
