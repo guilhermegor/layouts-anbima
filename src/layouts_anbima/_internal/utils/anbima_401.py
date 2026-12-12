@@ -10,9 +10,10 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosi
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
+from layouts_anbima._internal.utils.anbima_50 import local_name
 from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
 from layouts_anbima.portfolio import Portfolio
@@ -22,6 +23,15 @@ from layouts_anbima.position import Position
 STR_ROOT_TAG = "arquivoposicao_4_01"
 STR_VERSION = "4.01"
 TUPLE_PORTFOLIO_TAGS = ("fundo", "carteira")
+TUPLE_NON_POSITION_TAGS = (
+    "header",
+    "despesas",
+    "outrasdespesas",
+    "provisao",
+    "corretagem",
+    "partplanprev",
+)
+INT_QUOTA_VALUE_PRECISION = 80
 
 
 @dataclass(frozen=True)
@@ -89,9 +99,9 @@ DICT_BLOCKS: dict[str, BlockMap] = {
         "OPTN", ("codoper",), ("quantidade",), "puposicao", ("valorfinanceiro",)
     ),
     "termorv": BlockMap("FWRD", ("ativo",), ("quantidade",), "puposicao", ("valorfinanceiro",)),
-    "termorf": BlockMap("FWRD", (), ("qtd",), "puposicao", ("valorfin",)),
+    "termorf": BlockMap("FWRD", (), ("qtd",), "puposicao", ("valorfinanceiro",)),
     "forwardsmoedas": BlockMap("FWRD", (), (), None, ("valorfinanceiro",)),
-    "futuros": BlockMap("FUTU", ("ativo", "serie"), ("quantidade",), None, ("vltotalpos",)),
+    "futuros": BlockMap("FUTU", ("ativo", "serie"), ("quantidade",), None, ("vlajuste",)),
     "swap": BlockMap("SWAP", (), (), None, (), "cnpjcontraparte"),
     "caixa": BlockMap("CASH", ("isininstituicao",), (), None, ("saldo",), None, None),
     "cotas": BlockMap(
@@ -119,7 +129,7 @@ def is_401(element_root: Element) -> bool:
     bool
         ``True`` for an ``arquivoposicao_4_01`` root.
     """
-    return element_root.tag == STR_ROOT_TAG
+    return local_name(element_root.tag) == STR_ROOT_TAG
 
 
 @type_checker
@@ -135,8 +145,15 @@ def read_401(element_root: Element) -> list[Portfolio]:
     -------
     list of Portfolio
         One portfolio per ``fundo``/``carteira``, in file order. Blocks that are not
-        positions (``header``, ``despesas``, ``provisao``, ``corretagem``...) are skipped.
+        positions (``TUPLE_NON_POSITION_TAGS``) are skipped.
+
+    Raises
+    ------
+    ValueError
+        When a portfolio holds a block that is neither a position nor a known non-position one.
     """
+    for element_node in element_root.iter():
+        element_node.tag = local_name(element_node.tag)
     return [
         _read_portfolio(element_portfolio)
         for element_portfolio in element_root
@@ -181,9 +198,36 @@ def _read_portfolio(element_portfolio: Element) -> Portfolio:
         posicoes=tuple(
             _read_position(element_block)
             for element_block in element_portfolio
-            if element_block.tag in DICT_BLOCKS
+            if _is_position_block(element_block)
         ),
     )
+
+
+@type_checker
+def _is_position_block(element_block: Element) -> bool:
+    """Return whether a portfolio child is a position block.
+
+    Parameters
+    ----------
+    element_block : xml.etree.ElementTree.Element
+        A child of ``fundo`` or ``carteira``.
+
+    Returns
+    -------
+    bool
+        ``True`` for a mapped position block, ``False`` for a known non-position one.
+
+    Raises
+    ------
+    ValueError
+        When the tag is in neither set, so no block is dropped without a trace.
+    """
+    bool_position = element_block.tag in DICT_BLOCKS
+    if not (bool_position or element_block.tag in TUPLE_NON_POSITION_TAGS):
+        raise ValueError(
+            f"unknown 4.01 block <{element_block.tag}>: not a mapped or known non-position block"
+        )
+    return bool_position
 
 
 @type_checker
@@ -324,7 +368,9 @@ def _quota_value(
     decimal_quantidade, decimal_preco = tuple_qty_price
     if decimal_quantidade is None or decimal_preco is None:
         return None
-    return decimal_quantidade * decimal_preco
+    with localcontext() as cls_context:
+        cls_context.prec = INT_QUOTA_VALUE_PRECISION
+        return decimal_quantidade * decimal_preco
 
 
 @type_checker
