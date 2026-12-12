@@ -1,7 +1,7 @@
 site_name: layouts-anbima
 site_description: "Leitura do arquivo de posição da ANBIMA (XML 4.01 e 5.0) para um modelo único de posições, sem I/O"
 repo_url: https://github.com/guilhermegor/layouts-anbima
-copyright: 'Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>.'
+copyright: 'Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>. Logo photo via <a href="https://www.pexels.com/photo/13694827/">Pexels</a>.'
 nav:
   - Início: index.md
   - Guia:
