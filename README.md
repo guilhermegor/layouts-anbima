@@ -150,5 +150,5 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 
 ---
 
-<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Foto do logo (bandeira do Brasil) via [Pexels](https://www.pexels.com/pt-br/foto/bandeira-faixa-sinalizar-ceu-azul-13694827/), licença Pexels.</sub>
+<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Foto do logo (bandeira do Brasil) por aboodi vesakaran via [Pexels](https://www.pexels.com/pt-br/foto/bandeira-faixa-sinalizar-ceu-azul-13694827/), licença Pexels.</sub>
 <!-- disclaimers and credits go inside the sub tag above, never in the body: e.g. "Unofficial, community library. Not affiliated with or endorsed by ORG_NAME." and "Logo photo by AUTHOR on Pexels." -->
