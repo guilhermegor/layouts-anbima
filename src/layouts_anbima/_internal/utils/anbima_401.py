@@ -1,4 +1,4 @@
-"""Read the ANBIMA position file 4.01 (``arquivoposicao_4_01``) into the shared model.
+"""Read and write the ANBIMA position file 4.01 (``arquivoposicao_4_01``).
 
 Blocks with no ANBIMA level-1 code of their own (``participacoes``, ``fidc``) map to ``OTHR``.
 
@@ -10,8 +10,13 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosi
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
-from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
+from functools import reduce
+from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
+    Element,
+    SubElement,
+)
 
 from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
@@ -458,3 +463,287 @@ def _child_leaves(element_child: Element) -> list[tuple[str, str]]:
         (f"{element_child.tag}/{element_leaf.tag}", element_leaf.text or "")
         for element_leaf in element_child
     ]
+
+
+@type_checker
+def build_401_root(cls_portfolio: Portfolio) -> Element:
+    """Build the ``arquivoposicao_4_01`` tree of one portfolio.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio to write.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element
+        The document root, holding one ``fundo`` or ``carteira``.
+
+    Raises
+    ------
+    ValueError
+        When ``tipo_carteira`` is not ``fundo``/``carteira`` or a position's ``bloco`` has no
+        4.01 block.
+    """
+    element_root = Element(STR_ROOT_TAG)
+    element_portfolio = SubElement(element_root, _portfolio_tag(cls_portfolio))
+    _fill(SubElement(element_portfolio, "header"), dict_fields=_header_fields_of(cls_portfolio))
+    for cls_position in cls_portfolio.posicoes:
+        dict_fields = _position_fields(cls_position)
+        _fill(SubElement(element_portfolio, cls_position.bloco), dict_fields=dict_fields)
+    return element_root
+
+
+@type_checker
+def _portfolio_tag(cls_portfolio: Portfolio) -> str:
+    """Return the element name of a portfolio.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio.
+
+    Returns
+    -------
+    str
+        ``fundo`` or ``carteira``.
+
+    Raises
+    ------
+    ValueError
+        When ``tipo_carteira`` is neither.
+    """
+    if cls_portfolio.tipo_carteira not in TUPLE_PORTFOLIO_TAGS:
+        raise ValueError(
+            f"tipo_carteira {cls_portfolio.tipo_carteira!r} is not one of {TUPLE_PORTFOLIO_TAGS}"
+        )
+    return cls_portfolio.tipo_carteira
+
+
+@type_checker
+def _header_fields_of(cls_portfolio: Portfolio) -> dict[str, str]:
+    """Return the header fields the model carries, by 4.01 tag.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio.
+
+    Returns
+    -------
+    dict[str, str]
+        Filled header fields; only funds carry the quota value and the administrator.
+    """
+    is_fund = cls_portfolio.tipo_carteira == "fundo"
+    return _text_fields(
+        {
+            "cnpj" if is_fund else "cnpjcpf": cls_portfolio.cnpj,
+            "nome": cls_portfolio.nome,
+            "dtposicao": cls_portfolio.data_posicao,
+            "patliq": cls_portfolio.patrimonio_liquido,
+            "cnpjgestor": cls_portfolio.cnpj_gestor,
+            "cnpjadm": cls_portfolio.cnpj_administrador if is_fund else None,
+            "valorcota": cls_portfolio.valor_cota if is_fund else None,
+        }
+    )
+
+
+@type_checker
+def _position_fields(cls_position: Position) -> dict[str, str]:
+    """Return a position's fields: the raw ``campos``, completed from the normalised values.
+
+    The raw fields win; a normalised value only fills a field ``campos`` does not carry, through
+    the same ``BlockMap`` the reader uses. The first field of a split quantity or value
+    (available, pledged) takes the whole amount, and a multi-field code (``ativo`` + ``serie``)
+    is not split back: only ``campos`` writes it.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    dict[str, str]
+        Fields by 4.01 tag (``parent/child`` for a nested one).
+    """
+    dict_derived = _text_fields(_derived_fields(cls_position, cls_map=_block_map(cls_position)))
+    return {
+        **cls_position.campos,
+        **{
+            str_field: str_text
+            for str_field, str_text in dict_derived.items()
+            if str_field not in cls_position.campos
+        },
+    }
+
+
+@type_checker
+def _block_map(cls_position: Position) -> BlockMap:
+    """Return the 4.01 block map of a position.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    BlockMap
+        The map of ``cls_position.bloco``.
+
+    Raises
+    ------
+    ValueError
+        When the position's ``bloco`` is not a 4.01 block.
+    """
+    if cls_position.bloco not in DICT_BLOCKS:
+        raise ValueError(f"bloco {cls_position.bloco!r} has no 4.01 block")
+    return DICT_BLOCKS[cls_position.bloco]
+
+
+@type_checker
+def _derived_fields(cls_position: Position, *, cls_map: BlockMap) -> dict[str | None, object]:
+    """Map the normalised values onto the block's fields.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+    cls_map : BlockMap
+        Its block map.
+
+    Returns
+    -------
+    dict
+        Values by field name; a field the block does not map has a ``None`` key.
+    """
+    return {
+        "isin": cls_position.isin,
+        "classeoperacao": cls_position.lado,
+        cls_map.str_cnpj: cls_position.cnpj,
+        cls_map.str_preco: cls_position.preco_unitario,
+        cls_map.str_vencimento: cls_position.vencimento,
+        _sole(cls_map.tuple_codigo): cls_position.codigo,
+        _first(cls_map.tuple_quantidade): cls_position.quantidade,
+        _first(cls_map.tuple_valor): cls_position.valor,
+    }
+
+
+@type_checker
+def _first(tuple_fields: tuple[str, ...]) -> str | None:
+    """Return the first field, or ``None`` when there is none.
+
+    Parameters
+    ----------
+    tuple_fields : tuple of str
+        Field names.
+
+    Returns
+    -------
+    str or None
+        The first name.
+    """
+    return tuple_fields[0] if tuple_fields else None
+
+
+@type_checker
+def _sole(tuple_fields: tuple[str, ...]) -> str | None:
+    """Return the field when it is the only one, else ``None``.
+
+    Parameters
+    ----------
+    tuple_fields : tuple of str
+        Field names.
+
+    Returns
+    -------
+    str or None
+        The single name.
+    """
+    return tuple_fields[0] if len(tuple_fields) == 1 else None
+
+
+@type_checker
+def _text_fields(dict_values: dict[str | None, object]) -> dict[str, str]:
+    """Format the filled values as 4.01 text.
+
+    Parameters
+    ----------
+    dict_values : dict
+        Values by tag; a ``None`` key or value is dropped.
+
+    Returns
+    -------
+    dict[str, str]
+        ``Decimal`` in positional notation (never an exponent), ``date`` as ``YYYYMMDD``, the
+        rest as text.
+    """
+    return {
+        str_field: _format(value)
+        for str_field, value in dict_values.items()
+        if str_field is not None and value is not None
+    }
+
+
+_DICT_FORMATTERS = {
+    Decimal: lambda decimal_value: format(decimal_value, "f"),
+    date: lambda date_value: date_value.strftime("%Y%m%d"),
+}
+
+
+@type_checker
+def _format(value: object) -> str:
+    """Format one value as 4.01 text.
+
+    Parameters
+    ----------
+    value : object
+        A ``Decimal``, a ``date`` or anything printable.
+
+    Returns
+    -------
+    str
+        Positional decimal, ``YYYYMMDD`` date, or ``str(value)``.
+    """
+    return _DICT_FORMATTERS.get(type(value), str)(value)
+
+
+@type_checker
+def _child(element_parent: Element, *, str_tag: str) -> Element:
+    """Return the child with that tag, creating it when absent.
+
+    Parameters
+    ----------
+    element_parent : xml.etree.ElementTree.Element
+        The parent.
+    str_tag : str
+        Child tag.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element
+        The existing or new child.
+    """
+    element_found = element_parent.find(str_tag)
+    return SubElement(element_parent, str_tag) if element_found is None else element_found
+
+
+@type_checker
+def _fill(element_parent: Element, *, dict_fields: dict[str, str]) -> None:
+    """Append the fields as children; ``parent/child`` becomes a nested element.
+
+    Parameters
+    ----------
+    element_parent : xml.etree.ElementTree.Element
+        Header or position block.
+    dict_fields : dict[str, str]
+        Field text by tag or ``parent/child`` path.
+    """
+    for str_path, str_text in dict_fields.items():
+        element_leaf = reduce(
+            lambda element, str_tag: _child(element, str_tag=str_tag),
+            str_path.split("/"),
+            element_parent,
+        )
+        element_leaf.text = str_text

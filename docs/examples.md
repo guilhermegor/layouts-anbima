@@ -56,3 +56,17 @@ list_hedge = [p.campos.get("hedge") for p in cls_fundo.posicoes if p.bloco == "f
 ```
 
 Todo campo do bloco fica em `Position.campos`, sem conversão.
+
+## Receita: escrever uma carteira como arquivo 4.01
+
+```python
+from pathlib import Path
+
+from layouts_anbima import read_portfolios, write_401
+
+(cls_fundo,) = read_portfolios("FD11222333000181_20261203.xml")
+Path("saida_401.xml").write_bytes(write_401(cls_fundo))
+```
+
+O arquivo traz uma carteira por vez. Uma posição lida de um arquivo 5.0 não tem bloco 4.01 e
+faz `write_401` levantar `ValueError`.

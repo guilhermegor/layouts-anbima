@@ -41,6 +41,24 @@ conteúdo) ou um stream binário aberto (`io.BufferedIOBase`, como `open(..., "r
 
 ---
 
+## Escrita
+
+### `write_401(cls_portfolio: Portfolio) -> bytes`
+
+Escreve uma carteira como arquivo de posição ANBIMA 4.01 (`arquivoposicao_4_01`) com um
+`fundo` ou `carteira`: o `header` vem da carteira e cada posição vira o elemento do seu `bloco`.
+Os `Position.campos` são escritos como estão; os campos normalizados preenchem só o que
+`campos` não traz, pelo mesmo mapeamento `DICT_BLOCKS` que a leitura usa. `Decimal` sai em
+notação posicional (sem expoente) e datas como `YYYYMMDD`. Devolve o documento XML em UTF-8.
+
+Levanta `ValueError` quando `tipo_carteira` não é `fundo` nem `carteira`, ou quando o `bloco` de
+uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0).
+
+Ler o resultado com `read_portfolios` devolve a mesma `Portfolio`. O cabeçalho escrito traz só
+os campos que o modelo guarda (nome do administrador, custodiante etc. não voltam).
+
+---
+
 ## Modelo
 
 ### `Portfolio`
