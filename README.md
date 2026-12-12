@@ -1,7 +1,7 @@
 <!-- readme-archetype: library -->
 # layouts-anbima
 
-<p align="center"><img src="https://raw.githubusercontent.com/guilhermegor/layouts-anbima/main/assets/logo.png" width="200" alt="Bandeira do Brasil (foto do Pexels)"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/guilhermegor/layouts-anbima/main/assets/logo.png" width="200" alt="Logo do layouts-anbima (bandeira do Brasil)"></p>
 
 [![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 ![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)
@@ -150,5 +150,5 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 
 ---
 
-<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Foto do logo (bandeira do Brasil) por aboodi vesakaran via [Pexels](https://www.pexels.com/pt-br/foto/bandeira-faixa-sinalizar-ceu-azul-13694827/), licença Pexels.</sub>
+<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Foto do logo (bandeira do Brasil) por aboodi vesakaran via [Pexels](https://www.pexels.com/photo/13694827/), licença Pexels.</sub>
 <!-- disclaimers and credits go inside the sub tag above, never in the body: e.g. "Unofficial, community library. Not affiliated with or endorsed by ORG_NAME." and "Logo photo by AUTHOR on Pexels." -->
