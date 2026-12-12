@@ -192,8 +192,10 @@ def test_update_failures_are_logged_and_the_run_still_exits_0(
     )
     monkeypatch.setattr(cls_module, "_call", mock_call)
     monkeypatch.setattr(cls_module, "_roster_commands", lambda: ["x"])
-    tuple_result = (cls_module.main(), mock_call.call_count)
-    exc_err.close()
+    try:
+        tuple_result = (cls_module.main(), mock_call.call_count)
+    finally:
+        exc_err.close()
     assert tuple_result == (0, 8)
 
 
