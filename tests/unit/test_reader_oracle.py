@@ -57,7 +57,7 @@ def _require(
 
 @pytest.fixture(params=sorted(DICT_SHA256))
 def path_official(request: pytest.FixtureRequest) -> Path:
-    """Return one official example file, skipping when it is absent or altered.
+    """Return one official example file, skipping when it is absent.
 
     Parameters
     ----------
@@ -130,6 +130,9 @@ def test_official_example_position_count_matches_the_file(
         (STR_FUND_50, "nome", "Fundo Teste ANBIMA Multimercado"),
         (STR_FUND_50, "data_posicao", date(2025, 4, 30)),
         (STR_PORTFOLIO_50, "nome", "Carteira Administrada Fundacao Previdencia"),
+        (STR_PORTFOLIO_50, "tipo_carteira", "carteira"),
+        (STR_PORTFOLIO_50, "cnpj", "34271171000177"),
+        (STR_PORTFOLIO_50, "data_posicao", date(2025, 4, 30)),
         (STR_PORTFOLIO_401, "versao", "4.01"),
         (STR_PORTFOLIO_401, "tipo_carteira", "carteira"),
         (STR_PORTFOLIO_401, "cnpj", "34271171000177"),
