@@ -16,9 +16,11 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from itertools import chain
 from operator import attrgetter
+import re
 from typing import TypeVar
 from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
     Element,
@@ -72,9 +74,6 @@ DICT_ALIASES = {
     "PricDtls/Tp/Cd": "PricDtls/Val/Amt",
 }
 STR_OTHER_ID = "OthrId:"
-
-for _str_prefix, _str_uri in DICT_NAMESPACES.items():
-    register_namespace(_str_prefix, _str_uri)
 
 
 @type_checker
@@ -842,6 +841,8 @@ def build_50_root(cls_portfolio: Portfolio) -> Element:
     ValueError
         When a position's ``lado`` has no 5.0 side, or a ``Decimal`` is not finite.
     """
+    for str_prefix, str_uri in DICT_NAMESPACES.items():
+        register_namespace(str_prefix, str_uri)
     element_root = Element(_qualified("anbima", str_name="PosicaoAtivosCarteira"))
     element_header = SubElement(element_root, _qualified("hdr", str_name="AppHdr"))
     _write_leaves(element_header, list_leaves=_header_leaves(cls_portfolio), str_prefix="hdr")
@@ -870,6 +871,23 @@ def _qualified(str_prefix: str, *, str_name: str) -> str:
         The Clark-notation tag.
     """
     return f"{{{DICT_NAMESPACES[str_prefix]}}}{str_name}"
+
+
+@type_checker
+def _iso_date(date_value: date) -> str:
+    """Format a date as ``YYYY-MM-DD``, dropping the time of a ``datetime``.
+
+    Parameters
+    ----------
+    date_value : datetime.date
+        The date; a ``datetime`` (a ``date`` subclass) keeps only its date part.
+
+    Returns
+    -------
+    str
+        The ISO date.
+    """
+    return date(date_value.year, date_value.month, date_value.day).isoformat()
 
 
 @type_checker
@@ -982,7 +1000,7 @@ def _present(dict_values: dict[str, str | None]) -> dict[str, str]:
     dict[str, str]
         The entries whose value is not ``None``.
     """
-    return {str_key: str_text for str_key, str_text in dict_values.items() if str_text is not None}
+    return {str_key: str_text for str_key, str_text in dict_values.items() if str_text}
 
 
 @type_checker
@@ -1072,7 +1090,7 @@ def _header_leaves(cls_portfolio: Portfolio) -> list[tuple[str, str]]:
     list of tuple of (str, str)
         Leaves in schema order.
     """
-    str_date = cls_portfolio.data_posicao.isoformat()
+    str_date = _iso_date(cls_portfolio.data_posicao)
     str_kind = "FD" if cls_portfolio.tipo_carteira == "fundo" else "CT"
     return [
         *_party_leaves(cls_portfolio),
@@ -1100,7 +1118,7 @@ def _statement_leaves(cls_portfolio: Portfolio) -> list[tuple[str, str]]:
     return [
         ("Pgntn/PgNb", "1"),
         ("Pgntn/LastPgInd", "true"),
-        ("StmtGnlDtls/StmtDtTm/Dt", cls_portfolio.data_posicao.isoformat()),
+        ("StmtGnlDtls/StmtDtTm/Dt", _iso_date(cls_portfolio.data_posicao)),
         ("StmtGnlDtls/Frqcy/Cd", "DAIL"),
         ("StmtGnlDtls/UpdTp/Cd", "COMP"),
         ("StmtGnlDtls/StmtBsis/Cd", "TRAD"),
@@ -1284,7 +1302,7 @@ def _defaults(cls_position: Position) -> dict[str, str]:
             ),
             "PricDtls/Val/Amt": _text_or_none(cls_position.preco_unitario),
             str_maturity: (
-                None if cls_position.vencimento is None else cls_position.vencimento.isoformat()
+                None if cls_position.vencimento is None else _iso_date(cls_position.vencimento)
             ),
         }
     )
@@ -1458,11 +1476,30 @@ def _write_currencies(element_balance: Element, *, dict_fields: dict[str, str]) 
     dict_fields : dict[str, str]
         Fields of the position.
     """
-    for str_key, str_ccy in dict_fields.items():
+    for str_key in filter(lambda str_key: "@" in str_key, dict_fields):
         str_path, _, str_attr = str_key.partition("@")
-        element_amount = _find(element_balance, str_path=str_path.replace("[MRKT]", ""))
-        if str_attr and element_amount is not None:
-            element_amount.set(str_attr, str_ccy)
+        _set_attribute(
+            _find(element_balance, str_path=re.sub(r"\[[^\]]*\]", "", str_path)),
+            str_attr=str_attr,
+            str_value=dict_fields[str_key],
+        )
+
+
+@type_checker
+def _set_attribute(element_node: Element | None, *, str_attr: str, str_value: str) -> None:
+    """Set an attribute on an element; nothing happens when the element is missing.
+
+    Parameters
+    ----------
+    element_node : xml.etree.ElementTree.Element or None
+        The element.
+    str_attr : str
+        Attribute name.
+    str_value : str
+        Attribute value.
+    """
+    if element_node is not None:
+        element_node.set(str_attr, str_value)
 
 
 @type_checker

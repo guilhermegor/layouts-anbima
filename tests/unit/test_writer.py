@@ -544,28 +544,52 @@ def test_write_50_writes_the_code_under_the_first_priority_type() -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "dict_campos",
-    [{"OthrId:BVMF": "PETR"}, {}],
-)
-def test_write_50_does_not_duplicate_a_code_the_fields_already_carry(
-    *, dict_campos: dict[str, str]
-) -> None:
-    """A priority id in ``campos`` (or a quota's CNPJ) is not given a second code.
-
-    Parameters
-    ----------
-    dict_campos : dict[str, str]
-        Raw fields of the position.
-    """
+def test_write_50_does_not_duplicate_a_code_a_priority_id_already_gives() -> None:
+    """A priority id in ``campos`` is not given a second, first-priority code."""
     cls_position = Position(
-        tipo="SHAR" if not dict_campos else "EQUI",
-        bloco="SHAR" if not dict_campos else "EQUI",
-        codigo="55666777000145" if not dict_campos else "PETR",
-        cnpj="55666777000145",
-        campos=dict_campos,
+        tipo="EQUI", bloco="EQUI", codigo="PETR", campos={"OthrId:BVMF": "PETR"}
     )
-    assert "TICKER" not in _xml_50(cls_position=cls_position)
+    assert TUPLE_CODE_PRIORITY[0] not in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_does_not_duplicate_a_quota_code_given_by_its_cnpj() -> None:
+    """A quota's code is its CNPJ, so it gets no first-priority id."""
+    cls_position = Position(
+        tipo="SHAR", bloco="SHAR", codigo="55666777000145", cnpj="55666777000145"
+    )
+    assert TUPLE_CODE_PRIORITY[0] not in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_writes_a_datetime_maturity_as_a_plain_date() -> None:
+    """A ``datetime`` maturity comes out as ``YYYY-MM-DD``, with no time."""
+    cls_position = Position(tipo="GOVE", bloco="GOVE", vencimento=datetime(2028, 9, 1, 10, 30))
+    assert "<doc:MtrtyDt>2028-09-01</doc:MtrtyDt>" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_writes_a_datetime_position_date_as_a_plain_date() -> None:
+    """A ``datetime`` position date keeps the BAH and the statement dates valid."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="fundo",
+        cnpj="11222333000181",
+        nome=None,
+        data_posicao=datetime(2026, 12, 3, 10, 30),
+    )
+    assert "<hdr:CreDt>2026-12-03T00:00:00Z</hdr:CreDt>" in write_50(cls_portfolio).decode()
+
+
+def test_write_50_keeps_a_foreign_currency_read_from_the_file() -> None:
+    """A ``Ccy`` kept in ``campos`` (here on a qualified price key) is written back."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        campos={
+            "PricDtls/Tp/Cd": "MRKT",
+            "PricDtls/Val/Amt": "2",
+            "PricDtls[MRKT]/Val/Amt@Ccy": "USD",
+        },
+    )
+    assert '<doc:Amt Ccy="USD">2</doc:Amt>' in _xml_50(cls_position=cls_position)
 
 
 def test_write_50_round_trips_a_managed_portfolio_owned_by_a_person() -> None:

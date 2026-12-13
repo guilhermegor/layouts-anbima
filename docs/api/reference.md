@@ -86,7 +86,7 @@ Cada posição vira um `BalForSubAcct`. Devolve o documento XML em UTF-8.
 - `valor` é escrito em `HldgVal/Amt` pelo valor absoluto, e `Sgn` é `false` quando `valor` é
   negativo. O sinal vem de `valor`, nunca de `lado`.
 - A prioridade de identificação (`TUPLE_CODE_PRIORITY`) é a mesma constante que a leitura usa; um
-  `codigo` sem id correspondente em `campos` sai sob o primeiro tipo dela (`TICKER`).
+  `codigo` sem id correspondente em `campos` sai sob o primeiro tipo dela.
 - Os `Position.campos` de uma posição lida de um arquivo 5.0 são escritos como estão e prevalecem
   (exceto `valor` e `lado`, que sempre mandam); os campos normalizados preenchem só o que
   `campos` não traz. Uma posição vinda da 4.01 é escrita só pelos campos normalizados.
