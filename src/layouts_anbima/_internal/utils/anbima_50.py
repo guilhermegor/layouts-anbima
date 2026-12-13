@@ -211,13 +211,14 @@ def _page(element_report: Element) -> tuple[int, bool | None] | None:
     Returns
     -------
     tuple of (int, bool) or None
-        Page number and last-page flag; ``None`` when ``LastPgInd`` is absent.
+        ``(PgNb, LastPgInd)``, ``PgNb`` 1 when only the flag is given and the flag ``None``
+        when absent; ``None`` when the statement has neither.
     """
     str_number = _text(element_report, str_path="Pgntn/PgNb")
-    if str_number is None:
-        return None
     str_last = _text(element_report, str_path="Pgntn/LastPgInd")
-    return int(str_number), None if str_last is None else str_last in {"true", "1"}
+    if str_number is None and str_last is None:
+        return None
+    return int(str_number or 1), None if str_last is None else str_last in {"true", "1"}
 
 
 @type_checker

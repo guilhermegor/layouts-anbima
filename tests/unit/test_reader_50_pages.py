@@ -164,3 +164,12 @@ def test_read_50_file_type_on_a_later_page_is_used() -> None:
     str_xml = BYTES_PAGED.decode().replace("<doc:Desc>", str_id + "<doc:Desc>", 2)
     str_xml = str_xml.replace(str_id, "", 1)
     assert read_portfolios(str_xml.encode())[0].tipo_carteira == "fundo"
+
+
+def test_read_50_not_last_flag_without_page_number_is_refused() -> None:
+    """``LastPgInd`` false with no ``PgNb`` is a truncated fund, not a complete one."""
+    str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
+    str_xml = _strip(str_xml, str_pattern="<doc:PgNb>1</doc:PgNb>")
+    str_xml = str_xml.replace("<doc:LastPgInd>true", "<doc:LastPgInd>false")
+    with pytest.raises(ValueError, match="LastPgInd"):
+        read_portfolios(str_xml.encode())
