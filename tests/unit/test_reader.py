@@ -234,6 +234,7 @@ def test_read_50_header_maps_to_portfolio_fields(
     [
         (0, "tipo", "SHAR"),
         (0, "cnpj", "55666777000145"),
+        (0, "codigo", "55666777000145"),
         (0, "valor", Decimal("201.00")),
         (0, "is_derivativo", False),
         (1, "tipo", "FUTU"),
