@@ -226,7 +226,7 @@ def test_read_50_present_level_1_table_does_not_warn() -> None:
     with warnings.catch_warnings(record=True) as list_caught:
         warnings.simplefilter("always")
         read_portfolios(BYTES_PAGED)
-    assert [str(w.message) for w in list_caught] == []
+    assert [str(w.message) for w in list_caught if "TABELA NIVEL 1" in str(w.message)] == []
 
 
 def _with_quantity(str_inner: str) -> bytes:
@@ -260,7 +260,7 @@ def test_read_50_units_stay_the_quantity() -> None:
 def test_read_50_utc_offset_keeps_the_written_calendar_date() -> None:
     """``DtTm`` 23:30 at -03:00 is the 3rd as written, not the 4th in UTC."""
     str_xml = BYTES_PAGED.decode().replace(
-        "<doc:Dt>2026-12-03</doc:Dt>", "<doc:DtTm>2026-12-03T23:30:00-03:00</doc:DtTm>"
+        "<doc:Dt>2026-12-03</doc:Dt>", "<doc:DtTm>2026-12-03T23:30:00-03:00</doc:DtTm>", 1
     )
     assert read_portfolios(str_xml.encode())[0].data_posicao.isoformat() == "2026-12-03"
 
@@ -270,7 +270,7 @@ def test_read_50_unknown_report_child_is_refused() -> None:
     str_xml = BYTES_PAGED.decode().replace(
         "</doc:SctiesBalAcctgRpt>", "<doc:Mystery>x</doc:Mystery></doc:SctiesBalAcctgRpt>", 1
     )
-    with pytest.raises(ValueError, match="unknown 5.0 element <Mystery>"):
+    with pytest.raises(ValueError, match="unknown 5.0 element.*<Mystery>"):
         read_portfolios(str_xml.encode())
 
 
@@ -279,7 +279,7 @@ def test_read_50_unknown_sub_account_child_is_refused() -> None:
     str_xml = BYTES_PAGED.decode().replace(
         "</doc:SubAcctDtls>", "<doc:Mystery>x</doc:Mystery></doc:SubAcctDtls>", 1
     )
-    with pytest.raises(ValueError, match="unknown 5.0 element <Mystery>"):
+    with pytest.raises(ValueError, match="unknown 5.0 element.*<Mystery>"):
         read_portfolios(str_xml.encode())
 
 
@@ -302,3 +302,20 @@ def test_read_50_and_401_give_the_same_cnpj_for_the_same_fund() -> None:
     )
     cnpj_401 = read_portfolios((PATH_DATA / "posicao_401_fundo.xml").read_bytes())[0].cnpj
     assert read_portfolios(str_masked.encode())[0].cnpj == cnpj_401
+
+
+def test_read_50_all_unknown_elements_are_named() -> None:
+    """Every unknown element is in the message, not only the first."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>",
+        "<doc:Alpha>x</doc:Alpha><doc:Beta>y</doc:Beta></doc:SctiesBalAcctgRpt>",
+        1,
+    )
+    with pytest.raises(ValueError, match="<Alpha>, <Beta>"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_level_1_warning_names_the_position() -> None:
+    """The warning carries the ISIN or id, so each position is told apart."""
+    with pytest.warns(UserWarning, match=r"position \S+ has no TABELA NIVEL 1"):
+        read_portfolios(_without_level_1())
