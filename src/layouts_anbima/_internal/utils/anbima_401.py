@@ -723,11 +723,12 @@ def _checked_rest(str_field: str, *, str_text: str, decimal_taken: Decimal) -> s
     Raises
     ------
     ValueError
-        When the remainder is negative.
+        When the remainder has the opposite sign of the amount (the other fields exceed it).
     """
     with localcontext(CTX_EXACT):
-        decimal_rest = Decimal(str_text) - decimal_taken
-    if decimal_rest < 0:
+        decimal_total = Decimal(str_text)
+        decimal_rest = decimal_total - decimal_taken
+    if decimal_rest * decimal_total < 0:
         raise ValueError(
             f"{str_field}: the other split fields ({decimal_taken}) exceed {str_text}"
         )

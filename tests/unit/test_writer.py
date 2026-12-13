@@ -195,6 +195,17 @@ def test_write_401_rejects_a_split_larger_than_the_amount() -> None:
         _xml_of(cls_position)
 
 
+def test_write_401_keeps_a_negative_split_amount() -> None:
+    """A negative amount split in ``campos`` keeps its sign (a short position)."""
+    cls_position = Position(
+        tipo="GOVE",
+        bloco="titpublico",
+        quantidade=Decimal("-30"),
+        campos={"qtgarantia": "-5"},
+    )
+    assert "<qtdisponivel>-25</qtdisponivel>" in _xml_of(cls_position)
+
+
 def test_write_401_rejects_a_non_finite_decimal() -> None:
     """``NaN`` is refused instead of written."""
     cls_position = Position(tipo="GOVE", bloco="titpublico", valor=Decimal("NaN"))
