@@ -86,3 +86,10 @@ def test_read_50_masked_portfolio_cnpj_is_unmasked() -> None:
     """A masked fund CNPJ reads as bare digits."""
     bytes_xml = PATH_50.read_bytes().replace(b">11222333000181<", b">11.222.333/0001-81<", 1)
     assert read_portfolios(bytes_xml)[0].cnpj == "11222333000181"
+
+
+def test_read_50_date_with_trailing_junk_is_rejected() -> None:
+    """A date followed by anything but a time part is invalid, not truncated."""
+    bytes_xml = PATH_50.read_bytes().replace(b"2026-12-03<", b"2026-12-03xyz<", 1)
+    with pytest.raises(ValueError, match="StmtDtTm"):
+        read_portfolios(bytes_xml)

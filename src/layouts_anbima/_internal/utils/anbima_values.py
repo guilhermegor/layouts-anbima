@@ -181,6 +181,26 @@ def _parse_date(str_clean: str, *, str_field: str) -> date:
     """
     bool_compact = len(str_clean) == INT_LEN_COMPACT_DATE and str_clean.isdigit()
     try:
-        return datetime.strptime(str_clean[:10], "%Y%m%d" if bool_compact else "%Y-%m-%d").date()
+        return datetime.strptime(
+            _date_head(str_clean), "%Y%m%d" if bool_compact else "%Y-%m-%d"
+        ).date()
     except ValueError as exc:
         raise ValueError(f"field {str_field!r}: invalid date {str_clean!r}") from exc
+
+
+@type_checker
+def _date_head(str_clean: str) -> str:
+    """Return the date part of an ISO date or date-time, or the text itself if it has junk.
+
+    Parameters
+    ----------
+    str_clean : str
+        Stripped, non-blank text.
+
+    Returns
+    -------
+    str
+        The first 10 characters when the text is exactly 10 long or continues with a ``T`` or
+        a space (a time part); otherwise the whole text, so parsing rejects the trailing junk.
+    """
+    return str_clean[:10] if str_clean[10:11] in {"", "T", " "} else str_clean
