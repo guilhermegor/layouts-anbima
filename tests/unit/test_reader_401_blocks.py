@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import Decimal, Inexact, localcontext
 from pathlib import Path
 
 import pytest
@@ -214,3 +214,20 @@ def test_read_401_masked_cpf_holder_keeps_eleven_digits() -> None:
     """A person holding a ``carteira`` is a CPF, not zero-padded to a CNPJ."""
     bytes_xml = PATH_FUND.read_bytes().replace(b">12345678909<", b">123.456.789-09<", 1)
     assert read_portfolios(bytes_xml)[1].cnpj == "12345678909"
+
+
+def test_read_401_fund_cnpj_that_lost_its_zeros_is_padded_not_read_as_cpf() -> None:
+    """A fund id is always a CNPJ, so a short one is zero-padded to 14."""
+    bytes_xml = PATH_FUND.read_bytes().replace(b">11222333000181<", b">2333000181<", 1)
+    assert read_portfolios(bytes_xml)[0].cnpj == "00002333000181"
+
+
+def test_read_401_sum_that_does_not_fit_is_refused_not_rounded() -> None:
+    """A sum needing more than 80 digits raises instead of rounding silently."""
+    bytes_xml = (
+        PATH_FUND.read_bytes()
+        .replace(b"<qtdisponivel>30.000000000", b"<qtdisponivel>1E+99")
+        .replace(b"<qtgarantia>1.000000000", b"<qtgarantia>0.000000000000000000000000000001")
+    )
+    with pytest.raises(Inexact):
+        read_portfolios(bytes_xml)

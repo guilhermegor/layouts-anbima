@@ -19,9 +19,9 @@ from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; pars
 
 from layouts_anbima._internal.utils.anbima_values import (
     to_cnpj,
-    to_cnpj_or_cpf,
     to_date,
     to_decimal,
+    to_holder_id,
     to_text,
 )
 from layouts_anbima._internal.utils.typing import type_checker
@@ -257,13 +257,15 @@ def _read_report(element_report: Element) -> Portfolio:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
-    str_cnpj = to_cnpj_or_cpf(
+    str_tipo = "carteira" if dict_ids.get("TIPOARQUIVO") == "POSICAOCARTEIRA" else "fundo"
+    str_cnpj = to_holder_id(
         _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ)
-        or _text(element_report, str_path="AcctOwnr/PrtryId/Id")
+        or _text(element_report, str_path="AcctOwnr/PrtryId/Id"),
+        bool_person=str_tipo == "carteira",
     )
     return Portfolio(
         versao=STR_VERSION,
-        tipo_carteira="carteira" if dict_ids.get("TIPOARQUIVO") == "POSICAOCARTEIRA" else "fundo",
+        tipo_carteira=str_tipo,
         cnpj=str_cnpj,
         nome=_text(element_header, str_path="FinInstrmId/Desc"),
         data_posicao=dt_posicao,

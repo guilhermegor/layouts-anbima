@@ -17,9 +17,9 @@ from layouts_anbima._internal.utils.anbima_50 import local_name
 from layouts_anbima._internal.utils.anbima_values import (
     CTX_EXACT,
     to_cnpj,
-    to_cnpj_or_cpf,
     to_date,
     to_decimal,
+    to_holder_id,
     to_text,
 )
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
@@ -223,7 +223,9 @@ def _read_portfolio(element_portfolio: Element) -> Portfolio:
     return Portfolio(
         versao=STR_VERSION,
         tipo_carteira=element_portfolio.tag,
-        cnpj=to_cnpj_or_cpf(dict_header.get(str_cnpj_key)),
+        cnpj=to_holder_id(
+            dict_header.get(str_cnpj_key), bool_person=element_portfolio.tag == "carteira"
+        ),
         nome=to_text(dict_header.get("nome")),
         data_posicao=dt_posicao,
         patrimonio_liquido=to_decimal(dict_header.get("patliq"), str_field="patliq"),
