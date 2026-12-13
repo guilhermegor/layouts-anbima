@@ -204,7 +204,7 @@ def test_read_401_only_derivative_blocks_are_derivatives(
     ("str_attr", "obj_expected"),
     [
         ("versao", "5.0"),
-        ("tipo_carteira", "fundo"),
+        ("tipo_carteira", None),
         ("cnpj", "11222333000181"),
         ("nome", "FUNDO SINTETICO PREV FIM"),
         ("data_posicao", date(2026, 12, 3)),

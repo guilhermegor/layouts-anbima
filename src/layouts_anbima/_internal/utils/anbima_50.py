@@ -14,7 +14,12 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, and the XSDs
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
+from itertools import chain
+from operator import attrgetter
+from typing import TypeVar
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
 from layouts_anbima._internal.utils.anbima_values import (
@@ -29,12 +34,15 @@ from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
 
 
+T = TypeVar("T")
 STR_REPORT_TAG = "SctiesBalAcctgRpt"
 STR_VERSION = "5.0"
 STR_LEVEL_1_TABLE = "TABELA NIVEL 1"
+STR_POSITION_PRICE_TYPE = "MRKT"
 TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTRATO BTC")
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
 TUPLE_FALSE_BOOLEANS = ("false", "0")
+DICT_FILE_TYPES = {"POSICAOCARTEIRA": "carteira", "POSICAOFUNDO": "fundo"}
 DICT_SIDES = {"LONG": "C", "SHRT": "V"}
 
 
@@ -86,13 +94,271 @@ def read_50(element_root: Element) -> list[Portfolio]:
     Returns
     -------
     list of Portfolio
-        One portfolio per statement, in file order.
+        One portfolio per statement, in file order; the pages of one paginated fund (same
+        CNPJ and date, ``Pgntn/PgNb`` 1..n) are merged into one, at the first page's place.
+
+    Raises
+    ------
+    ValueError
+        When the pages of a fund are not 1..n or its last page is not flagged ``LastPgInd``.
     """
     return [
-        _read_report(element_report)
-        for element_report in element_root.iter()
-        if local_name(element_report.tag) == STR_REPORT_TAG
+        _merge_pages(list_pages) for list_pages in _group_pages(_read_items(element_root)).values()
     ]
+
+
+@type_checker
+def _reports(element_root: Element) -> list[Element]:
+    """Return every statement element of the document, in file order.
+
+    Parameters
+    ----------
+    element_root : xml.etree.ElementTree.Element
+        The document root.
+
+    Returns
+    -------
+    list of xml.etree.ElementTree.Element
+        The ``SctiesBalAcctgRpt`` elements.
+    """
+    return [
+        element_node
+        for element_node in element_root.iter()
+        if local_name(element_node.tag) == STR_REPORT_TAG
+    ]
+
+
+@type_checker
+def _read_items(element_root: Element) -> list[tuple[object, tuple[int, bool | None], Portfolio]]:
+    """Read every statement with its page and the key that groups the pages of one fund.
+
+    Parameters
+    ----------
+    element_root : xml.etree.ElementTree.Element
+        The document root.
+
+    Returns
+    -------
+    list of tuple
+        ``(group key, (PgNb, LastPgInd), portfolio)`` in file order.
+    """
+    return [
+        _read_item(element_report, int_index=int_index)
+        for int_index, element_report in enumerate(_reports(element_root))
+    ]
+
+
+@type_checker
+def _read_item(
+    element_report: Element, *, int_index: int
+) -> tuple[object, tuple[int, bool | None], Portfolio]:
+    """Read one statement; an unpaginated one is a single, complete page.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+    int_index : int
+        Position of the statement in the file.
+
+    Returns
+    -------
+    tuple
+        ``(group key, (PgNb, LastPgInd), portfolio)``. Only a statement in a multi-page set
+        with a CNPJ is grouped (by CNPJ and date); any other is alone in its group.
+    """
+    tuple_page = _page(element_report)
+    portfolio = _read_report(element_report)
+    obj_key = (
+        (portfolio.cnpj, portfolio.data_posicao)
+        if tuple_page not in {None, (1, True)} and portfolio.cnpj is not None
+        else int_index
+    )
+    return obj_key, tuple_page or (1, True), portfolio
+
+
+@type_checker
+def _group_pages(
+    list_items: list[tuple[object, tuple[int, bool | None], Portfolio]],
+) -> dict[object, list[tuple[tuple[int, bool | None], Portfolio]]]:
+    """Group ``(page, portfolio)`` pairs by their key, keeping the first appearance order.
+
+    Parameters
+    ----------
+    list_items : list of tuple
+        Output of the item reader.
+
+    Returns
+    -------
+    dict
+        Pages by group key.
+    """
+    dict_groups: dict[object, list[tuple[tuple[int, bool | None], Portfolio]]] = {}
+    for obj_key, tuple_page, portfolio in list_items:
+        dict_groups.setdefault(obj_key, []).append((tuple_page, portfolio))
+    return dict_groups
+
+
+@type_checker
+def _page(element_report: Element) -> tuple[int, bool | None] | None:
+    """Return ``(PgNb, LastPgInd)`` of a statement, or ``None`` when it is not paginated.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+
+    Returns
+    -------
+    tuple of (int, bool) or None
+        ``(PgNb, LastPgInd)``, ``PgNb`` 1 when only the flag is given and the flag ``None``
+        when absent; ``None`` when the statement has neither.
+    """
+    str_number = _text(element_report, str_path="Pgntn/PgNb")
+    str_last = _text(element_report, str_path="Pgntn/LastPgInd")
+    if str_number is None and str_last is None:
+        return None
+    return int(str_number or 1), None if str_last is None else str_last in {"true", "1"}
+
+
+@type_checker
+def _merge_pages(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> Portfolio:
+    """Merge the pages of one fund into a single portfolio.
+
+    Parameters
+    ----------
+    list_pages : list of tuple
+        ``(page, portfolio)`` pairs of one fund and date, in file order.
+
+    Returns
+    -------
+    Portfolio
+        The first page's header, completed by the first filled value of each header field on
+        the other pages, with the positions of every page in page order.
+
+    Raises
+    ------
+    ValueError
+        When the page numbers are not 1..n or only the last page is not flagged ``LastPgInd``.
+    """
+    list_sorted = sorted(list_pages, key=lambda tuple_item: tuple_item[0][0])
+    _check_numbers(list_sorted)
+    _check_last(list_sorted)
+    return _combine(tuple(portfolio for _, portfolio in list_sorted))
+
+
+@type_checker
+def _check_numbers(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> None:
+    """Require the page numbers to be 1..n.
+
+    Parameters
+    ----------
+    list_pages : list of tuple
+        Pages sorted by number.
+
+    Raises
+    ------
+    ValueError
+        When a page is missing or repeated.
+    """
+    list_numbers = [tuple_item[0][0] for tuple_item in list_pages]
+    if list_numbers != list(range(1, len(list_pages) + 1)):
+        raise ValueError(f"Pgntn/PgNb of one statement is {list_numbers}, expected 1..n")
+
+
+@type_checker
+def _is_last(bool_flag: bool | None, *, int_pages: int) -> bool:
+    """Return whether a page is flagged last; an absent flag counts only for a lone page.
+
+    Parameters
+    ----------
+    bool_flag : bool or None
+        ``LastPgInd`` of the page.
+    int_pages : int
+        How many pages the fund has.
+
+    Returns
+    -------
+    bool
+        The flag, or ``int_pages == 1`` when it is absent.
+    """
+    return int_pages == 1 if bool_flag is None else bool_flag
+
+
+@type_checker
+def _check_last(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> None:
+    """Require ``LastPgInd`` on the final page only.
+
+    Parameters
+    ----------
+    list_pages : list of tuple
+        Pages sorted by number.
+
+    Raises
+    ------
+    ValueError
+        When the last page is not flagged, or an earlier one is; a lone page with no flag counts
+        as last, one flagged ``false`` does not.
+    """
+    list_last = [
+        _is_last(tuple_item[0][1], int_pages=len(list_pages)) for tuple_item in list_pages
+    ]
+    if list_last != [False] * (len(list_last) - 1) + [True]:
+        raise ValueError(f"Pgntn/LastPgInd of pages 1..{len(list_last)} is {list_last}")
+
+
+@type_checker
+def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
+    """Join pages: first page's header, gaps filled from later pages, positions concatenated.
+
+    Parameters
+    ----------
+    tuple_portfolios : tuple of Portfolio
+        Pages in page order.
+
+    Returns
+    -------
+    Portfolio
+        The merged portfolio.
+    """
+    return replace(
+        tuple_portfolios[0],
+        tipo_carteira=_first_filled(tuple_portfolios, fn_get=attrgetter("tipo_carteira")),
+        nome=_first_filled(tuple_portfolios, fn_get=attrgetter("nome")),
+        patrimonio_liquido=_first_filled(
+            tuple_portfolios, fn_get=attrgetter("patrimonio_liquido")
+        ),
+        valor_cota=_first_filled(tuple_portfolios, fn_get=attrgetter("valor_cota")),
+        posicoes=tuple(chain.from_iterable(portfolio.posicoes for portfolio in tuple_portfolios)),
+    )
+
+
+@type_checker
+def _first_filled(
+    tuple_portfolios: tuple[Portfolio, ...], *, fn_get: Callable[[Portfolio], T | None]
+) -> T | None:
+    """Return the first value of a portfolio attribute that is not ``None``.
+
+    Parameters
+    ----------
+    tuple_portfolios : tuple of Portfolio
+        Pages in page order.
+    fn_get : callable
+        Reads the attribute from a portfolio.
+
+    Returns
+    -------
+    T or None
+        The first filled value, or ``None``.
+    """
+    return next(
+        (
+            obj_value
+            for portfolio in tuple_portfolios
+            if (obj_value := fn_get(portfolio)) is not None
+        ),
+        None,
+    )
 
 
 @type_checker
@@ -257,7 +523,8 @@ def _read_report(element_report: Element) -> Portfolio:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
-    str_tipo = "carteira" if dict_ids.get("TIPOARQUIVO") == "POSICAOCARTEIRA" else "fundo"
+    str_arquivo = dict_ids.get("TIPOARQUIVO")
+    str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
     str_cnpj = to_holder_id(
         _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ)
         or _text(element_report, str_path="AcctOwnr/PrtryId/Id"),
@@ -355,14 +622,84 @@ def _read_position(element_balance: Element) -> Position:
         isin=_text(element_balance, str_path="FinInstrmId/ISIN"),
         cnpj=to_cnpj(dict_ids.get("CNPJ")),
         quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty"),
-        preco_unitario=to_decimal(
-            _text(element_balance, str_path="PricDtls/Val/Amt"), str_field="PricDtls"
-        ),
+        preco_unitario=to_decimal(_market_price(element_balance), str_field="PricDtls"),
         valor=_signed_amount(element_balance, str_path="AcctBaseCcyAmts/HldgVal"),
         lado=DICT_SIDES.get(_text(element_balance, str_path="AggtBal/ShrtLngInd") or ""),
         vencimento=to_date(str_vencimento, str_field="MtrtyDt"),
-        campos=_leaf_fields(element_balance),
+        campos={**_leaf_fields(element_balance), **_currencies(element_balance)},
     )
+
+
+@type_checker
+def _market_element(element_balance: Element) -> Element | None:
+    """Return the position's ``PricDtls`` entry with ``Tp/Cd`` ``MRKT``.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element or None
+        The entry; ``None`` when there is none, never another type's.
+    """
+    return next(
+        (
+            element_price
+            for element_price in element_balance.findall("./{*}PricDtls")
+            if _text(element_price, str_path="Tp/Cd") == STR_POSITION_PRICE_TYPE
+        ),
+        None,
+    )
+
+
+@type_checker
+def _market_price(element_balance: Element) -> str | None:
+    """Return the amount of the position's ``MRKT`` ``PricDtls`` entry.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+
+    Returns
+    -------
+    str or None
+        The amount text, or ``None``.
+    """
+    return _text(_market_element(element_balance), str_path="Val/Amt")
+
+
+@type_checker
+def _currencies(element_balance: Element) -> dict[str, str]:
+    """Return the ``Ccy`` of the market price and of the holding value, when present.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+
+    Returns
+    -------
+    dict[str, str]
+        ``PricDtls[MRKT]/Val/Amt@Ccy`` and ``AcctBaseCcyAmts/HldgVal/Amt@Ccy``, for ``campos``.
+    """
+    list_pairs = [
+        (
+            "PricDtls[MRKT]/Val/Amt@Ccy",
+            _find(_market_element(element_balance), str_path="Val/Amt"),
+        ),
+        (
+            "AcctBaseCcyAmts/HldgVal/Amt@Ccy",
+            _find(element_balance, str_path="AcctBaseCcyAmts/HldgVal/Amt"),
+        ),
+    ]
+    return {
+        str_key: element_amount.attrib["Ccy"]
+        for str_key, element_amount in list_pairs
+        if element_amount is not None and "Ccy" in element_amount.attrib
+    }
 
 
 @type_checker
