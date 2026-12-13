@@ -2,7 +2,6 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
-from layouts_anbima.main import main
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import TUPLE_DERIVATIVE_TYPES, Position
 from layouts_anbima.reader import Source, positions_frame, read_portfolios, read_positions
@@ -17,7 +16,6 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
-    "main",
     "Portfolio",
     "Position",
     "positions_frame",

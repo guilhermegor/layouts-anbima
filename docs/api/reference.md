@@ -95,11 +95,6 @@ não cabe em 80 dígitos levanta `decimal.Inexact` em vez de arredondar.
 
 ---
 
-## Placeholder `main`
-
-`main()` é o exemplo herdado do template e será removido antes da 1.0.0. Não faz parte da
-API de leitura.
-
 ## Mapeamento da 4.01
 
 | Bloco | `tipo` | `valor` |
