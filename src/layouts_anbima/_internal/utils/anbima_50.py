@@ -999,7 +999,7 @@ def _present(dict_values: dict[str, str | None]) -> dict[str, str]:
     Returns
     -------
     dict[str, str]
-        The entries whose value is not ``None``.
+        The entries whose value is neither ``None`` nor empty.
     """
     return {str_key: str_text for str_key, str_text in dict_values.items() if str_text}
 
