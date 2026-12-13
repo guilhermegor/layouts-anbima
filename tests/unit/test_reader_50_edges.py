@@ -38,3 +38,8 @@ def test_read_50_huge_exponent_is_a_value_error() -> None:
     bytes_xml = PATH_50.read_bytes().replace(b">201.00<", b">1e999999999<", 1)
     with pytest.raises(ValueError, match="HldgVal"):
         read_portfolios(bytes_xml)
+
+
+def test_positions_and_portfolios_are_hashable() -> None:
+    """Frozen models hash, so they can sit in sets and dict keys."""
+    assert len({hash(cls_portfolio) for cls_portfolio in read_portfolios(PATH_50)}) == 1

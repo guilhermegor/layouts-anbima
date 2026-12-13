@@ -297,6 +297,23 @@ def _nav(element_header: Element | None) -> Decimal | None:
 
 
 @type_checker
+def _quota_keys(str_bloco: str) -> tuple[str, ...]:
+    """Return the id types that code a position of this level-1 type, after the priority list.
+
+    Parameters
+    ----------
+    str_bloco : str
+        ANBIMA level-1 code.
+
+    Returns
+    -------
+    tuple of str
+        ``("CNPJ",)`` for quotas, whose code is the invested fund's CNPJ as in 4.01; else empty.
+    """
+    return ("CNPJ",) if str_bloco == "SHAR" else ()
+
+
+@type_checker
 def _read_position(element_balance: Element) -> Position:
     """Read one ``BalForSubAcct``.
 
@@ -321,7 +338,7 @@ def _read_position(element_balance: Element) -> Position:
     return Position(
         tipo=str_bloco,
         bloco=str_bloco,
-        codigo=_first_id(dict_ids, tuple_keys=TUPLE_CODE_PRIORITY),
+        codigo=_first_id(dict_ids, tuple_keys=(*TUPLE_CODE_PRIORITY, *_quota_keys(str_bloco))),
         isin=_text(element_balance, str_path="FinInstrmId/ISIN"),
         cnpj=dict_ids.get("CNPJ"),
         quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty"),

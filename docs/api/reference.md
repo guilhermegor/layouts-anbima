@@ -54,8 +54,8 @@ Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, 
 ### `Position`
 
 Uma posição normalizada entre as versões: `tipo` (código ANBIMA de nível 1), `bloco` (origem
-no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, `lado` (`C` ou
-`V`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
+no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, `lado` (`C`, `V` ou,
+na 4.01, `D`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
 diz se o `tipo` está em `TUPLE_DERIVATIVE_TYPES`.
 
 ### `TUPLE_DERIVATIVE_TYPES`

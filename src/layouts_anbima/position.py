@@ -63,7 +63,7 @@ class Position(metaclass=TypeChecker):
     valor: Decimal | None = None
     lado: str | None = None
     vencimento: date | None = None
-    campos: dict[str, str] = field(default_factory=dict)
+    campos: dict[str, str] = field(default_factory=dict, hash=False)
 
     @property
     def is_derivativo(self) -> bool:
