@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 import re
+import warnings
 
 import pytest
 
@@ -173,3 +174,56 @@ def test_read_50_not_last_flag_without_page_number_is_refused() -> None:
     str_xml = str_xml.replace("<doc:LastPgInd>true", "<doc:LastPgInd>false")
     with pytest.raises(ValueError, match="LastPgInd"):
         read_portfolios(str_xml.encode())
+
+
+def _with_attrbts(str_inner: str) -> bytes:
+    """Return the paged fixture with ``FinInstrmAttrbts`` on its first position."""
+    str_block = f"<doc:FinInstrmAttrbts>{str_inner}</doc:FinInstrmAttrbts>"
+    return (
+        BYTES_PAGED.decode()
+        .replace("</doc:BalForSubAcct>", str_block + "</doc:BalForSubAcct>", 1)
+        .encode()
+    )
+
+
+def test_read_50_bad_expiry_date_error_names_xpry_dt() -> None:
+    """A malformed ``XpryDt`` is reported as ``XpryDt``, not as ``MtrtyDt``."""
+    with pytest.raises(ValueError, match="XpryDt"):
+        read_portfolios(_with_attrbts("<doc:XpryDt>not-a-date</doc:XpryDt>"))
+
+
+def test_read_50_bad_maturity_date_error_names_mtrty_dt() -> None:
+    """A malformed ``MtrtyDt`` is still reported as ``MtrtyDt``."""
+    with pytest.raises(ValueError, match="MtrtyDt"):
+        read_portfolios(_with_attrbts("<doc:MtrtyDt>not-a-date</doc:MtrtyDt>"))
+
+
+def _without_level_1() -> bytes:
+    """Return the paged fixture whose first position names no ``TABELA NIVEL 1``."""
+    return (
+        BYTES_PAGED.decode()
+        .replace("<doc:Prtry>TABELA NIVEL 1</doc:Prtry>", "<doc:Prtry>OUTRA TABELA</doc:Prtry>", 1)
+        .encode()
+    )
+
+
+def test_read_50_missing_level_1_table_warns() -> None:
+    """A position with no ``TABELA NIVEL 1`` warns that ``OTHR`` was inferred."""
+    with pytest.warns(UserWarning, match="TABELA NIVEL 1"):
+        read_portfolios(_without_level_1())
+
+
+def test_read_50_missing_level_1_table_is_other() -> None:
+    """The inferred type is the ANBIMA catch-all ``OTHR``."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        list_portfolios = read_portfolios(_without_level_1())
+    assert list_portfolios[0].posicoes[0].tipo == "OTHR"
+
+
+def test_read_50_present_level_1_table_does_not_warn() -> None:
+    """A position that states its level-1 code raises no warning."""
+    with warnings.catch_warnings(record=True) as list_caught:
+        warnings.simplefilter("always")
+        read_portfolios(BYTES_PAGED)
+    assert [str(w.message) for w in list_caught] == []

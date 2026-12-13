@@ -22,6 +22,7 @@ from itertools import chain
 from operator import attrgetter
 import re
 from typing import TypeVar
+import warnings
 from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
     Element,
     SubElement,
@@ -625,6 +626,30 @@ def _position_code(dict_ids: dict[str, str], *, str_bloco: str) -> str | None:
 
 
 @type_checker
+def _level_1(dict_ids: dict[str, str]) -> str:
+    """Return the position's ``TABELA NIVEL 1`` code; ``OTHR`` with a warning when it is absent.
+
+    Parameters
+    ----------
+    dict_ids : dict[str, str]
+        ``OthrId`` values by type.
+
+    Returns
+    -------
+    str
+        The code as written, or ``OTHR`` (the ANBIMA catch-all) when the file gives none.
+    """
+    if STR_LEVEL_1_TABLE not in dict_ids:
+        warnings.warn(
+            f"position has no {STR_LEVEL_1_TABLE}; its type is inferred as OTHR",
+            UserWarning,
+            stacklevel=2,
+        )
+        return "OTHR"
+    return dict_ids[STR_LEVEL_1_TABLE]
+
+
+@type_checker
 def _read_position(element_balance: Element) -> Position:
     """Read one ``BalForSubAcct``.
 
@@ -639,12 +664,17 @@ def _read_position(element_balance: Element) -> Position:
         The normalised position.
     """
     dict_ids = _other_ids(_find(element_balance, str_path="FinInstrmId"))
-    str_bloco = dict_ids.get(STR_LEVEL_1_TABLE, "OTHR")
+    str_bloco = _level_1(dict_ids)
     str_quantidade = _first_text(
         element_balance, tuple_paths=("AggtBal/Qty/Qty/Qty/Unit", "AggtBal/Qty/Qty/Qty/FaceAmt")
     )
-    str_vencimento = _first_text(
-        element_balance, tuple_paths=("FinInstrmAttrbts/MtrtyDt", "FinInstrmAttrbts/XpryDt")
+    str_date_tag, str_vencimento = next(
+        (
+            (str_path.rpartition("/")[2], str_text)
+            for str_path in ("FinInstrmAttrbts/MtrtyDt", "FinInstrmAttrbts/XpryDt")
+            if (str_text := _text(element_balance, str_path=str_path)) is not None
+        ),
+        ("MtrtyDt", None),
     )
     return Position(
         tipo=str_bloco,
@@ -656,7 +686,7 @@ def _read_position(element_balance: Element) -> Position:
         preco_unitario=to_decimal(_market_price(element_balance), str_field="PricDtls"),
         valor=_signed_amount(element_balance, str_path="AcctBaseCcyAmts/HldgVal"),
         lado=DICT_SIDES.get(_text(element_balance, str_path="AggtBal/ShrtLngInd") or ""),
-        vencimento=to_date(str_vencimento, str_field="MtrtyDt"),
+        vencimento=to_date(str_vencimento, str_field=str_date_tag),
         campos={**_leaf_fields(element_balance), **_currencies(element_balance)},
     )
 
