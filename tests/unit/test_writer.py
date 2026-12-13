@@ -631,3 +631,18 @@ def test_write_50_rejects_a_non_finite_decimal() -> None:
     cls_position = Position(tipo="CASH", bloco="CASH", valor=Decimal("NaN"))
     with pytest.raises(ValueError, match="non-finite"):
         _xml_50(cls_position=cls_position)
+
+
+def test_write_50_puts_the_side_before_the_quantity_for_a_normalised_position() -> None:
+    """``ShrtLngInd`` precedes ``Qty`` in ``AggtBal`` even when it is written last."""
+    cls_position = Position(tipo="FUTU", bloco="futuros", quantidade=Decimal("10"), lado="V")
+    str_xml = _xml_50(cls_position=cls_position)
+    assert str_xml.index("<doc:ShrtLngInd>") < str_xml.index("<doc:Qty>")
+
+
+def test_write_50_gives_a_face_amount_no_currency() -> None:
+    """``FaceAmt`` is an implied-currency amount: it carries no ``Ccy`` attribute."""
+    cls_position = Position(
+        tipo="GOVE", bloco="GOVE", campos={"AggtBal/Qty/Qty/Qty/FaceAmt": "100"}
+    )
+    assert "<doc:FaceAmt>100</doc:FaceAmt>" in _xml_50(cls_position=cls_position)

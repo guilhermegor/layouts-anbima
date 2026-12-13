@@ -64,7 +64,8 @@ TUPLE_POSITION_ORDER = (
     "AcctBaseCcyAmts",
 )
 TUPLE_INSTRUMENT_ORDER = ("ISIN", "OthrId", "Desc")
-DICT_CURRENCY = {"Amt": {"Ccy": "BRL"}, "FaceAmt": {"Ccy": "BRL"}}
+DICT_CURRENCY = {"Amt": {"Ccy": "BRL"}}
+DICT_GROUP_ORDER = {"AggtBal": ("ShrtLngInd", "Qty"), "PricDtls": ("Tp", "Val", "ValTp")}
 DICT_ALIASES = {
     "AggtBal/Qty/Qty/Qty/Unit": "AggtBal/Qty/Qty/Qty/FaceAmt",
     "AggtBal/Qty/Qty/Qty/FaceAmt": "AggtBal/Qty/Qty/Qty/Unit",
@@ -1461,6 +1462,7 @@ def _write_balance(element_balance: Element, *, cls_position: Position) -> None:
     _write_other_ids(element_instrument, dict_ids=_id_entries(dict_fields))
     _write_leaves(element_balance, list_leaves=_plain_leaves(dict_fields))
     _write_currencies(element_balance, dict_fields=dict_fields)
+    _sort_groups(element_balance)
     _sort_children(element_balance, tuple_order=TUPLE_POSITION_ORDER)
     _sort_children(element_instrument, tuple_order=TUPLE_INSTRUMENT_ORDER)
 
@@ -1500,6 +1502,21 @@ def _set_attribute(element_node: Element | None, *, str_attr: str, str_value: st
     """
     if element_node is not None:
         element_node.set(str_attr, str_value)
+
+
+@type_checker
+def _sort_groups(element_balance: Element) -> None:
+    """Order the children of ``AggtBal`` and ``PricDtls`` as the XSD does.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        The ``BalForSubAcct`` element.
+    """
+    for element_group in element_balance:
+        _sort_children(
+            element_group, tuple_order=DICT_GROUP_ORDER.get(local_name(element_group.tag), ())
+        )
 
 
 @type_checker
