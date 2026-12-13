@@ -5,7 +5,7 @@ Data is synthetic: the fixture under ``tests/unit/data`` and values built in the
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -170,3 +170,29 @@ def test_write_401_rejects_an_unknown_portfolio_kind() -> None:
     """An unknown portfolio kind is rejected."""
     with pytest.raises(ValueError, match="tipo_carteira"):
         write_401(_portfolio(str_tipo="other"))
+
+
+def test_write_401_does_not_double_count_a_partly_split_quantity() -> None:
+    """A quantity already split in ``campos`` is not written again into the first field."""
+    cls_position = Position(
+        tipo="GOVE",
+        bloco="titpublico",
+        quantidade=Decimal("30"),
+        campos={"qtgarantia": "5"},
+    )
+    assert "<qtdisponivel>" not in _xml_of(cls_position)
+
+
+def test_write_401_rejects_a_non_finite_decimal() -> None:
+    """``NaN`` is refused instead of written."""
+    cls_position = Position(tipo="GOVE", bloco="titpublico", valor=Decimal("NaN"))
+    with pytest.raises(ValueError, match="non-finite"):
+        _xml_of(cls_position)
+
+
+def test_write_401_writes_a_datetime_as_a_plain_date() -> None:
+    """A ``datetime`` subclass of ``date`` still comes out as ``YYYYMMDD``."""
+    cls_position = Position(
+        tipo="GOVE", bloco="titpublico", vencimento=datetime(2028, 9, 1, 10, 30)
+    )
+    assert "<dtvencimento>20280901</dtvencimento>" in _xml_of(cls_position)

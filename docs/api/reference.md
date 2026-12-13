@@ -51,7 +51,9 @@ Escreve uma carteira como arquivo de posição ANBIMA 4.01 (`arquivoposicao_4_01
 `fundo` ou `carteira`: o `header` vem da carteira e cada posição vira o elemento do seu `bloco`.
 Os `Position.campos` são escritos como estão; os campos normalizados preenchem só o que
 `campos` não traz, pelo mesmo mapeamento `DICT_BLOCKS` que a leitura usa. `Decimal` sai em
-notação posicional (sem expoente) e datas como `YYYYMMDD`. Devolve o documento XML em UTF-8.
+notação posicional (sem expoente; `NaN`/infinito levantam `ValueError`) e datas como `YYYYMMDD`. Devolve o documento XML em UTF-8. A ordem dos elementos é a do `campos` e o `header` traz só
+os campos do modelo: o arquivo é lido por esta biblioteca, mas ainda não é garantido válido
+pelo XSD 4.01 (#7).
 
 Levanta `ValueError` quando `tipo_carteira` não é `fundo` nem `carteira`, ou quando o `bloco` de
 uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0).

@@ -9,10 +9,12 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosi
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
 from functools import reduce
+from typing import cast
 from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
     Element,
     SubElement,
@@ -643,6 +645,11 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
         Fields by 4.01 tag (``parent/child`` for a nested one).
     """
     dict_derived = _text_fields(_derived_fields(cls_position, cls_map=_block_map(cls_position)))
+    dict_derived = {
+        str_field: str_text
+        for str_field, str_text in dict_derived.items()
+        if not _is_split_taken(cls_position, str_field=str_field)
+    }
     return {
         **cls_position.campos,
         **{
@@ -651,6 +658,30 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
             if str_field not in cls_position.campos
         },
     }
+
+
+@type_checker
+def _is_split_taken(cls_position: Position, *, str_field: str) -> bool:
+    """Tell whether a derived amount would double-count a split already in ``campos``.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+    str_field : str
+        A derived field name.
+
+    Returns
+    -------
+    bool
+        ``True`` when ``str_field`` is the first field of a split quantity or value and another
+        field of that split is in ``campos``.
+    """
+    cls_map = _block_map(cls_position)
+    tuple_split = (
+        cls_map.tuple_quantidade if str_field == _first(cls_map.tuple_quantidade) else ()
+    ) + (cls_map.tuple_valor if str_field == _first(cls_map.tuple_valor) else ())
+    return any(str_other in cls_position.campos for str_other in tuple_split)
 
 
 @type_checker
@@ -757,14 +788,38 @@ def _text_fields(dict_values: dict[str | None, object]) -> dict[str, str]:
     return {
         str_field: _format(value)
         for str_field, value in dict_values.items()
-        if str_field is not None and value is not None
+        if str_field is not None and value is not None and value != ""
     }
 
 
-_DICT_FORMATTERS = {
-    Decimal: lambda decimal_value: format(decimal_value, "f"),
-    date: lambda date_value: date_value.strftime("%Y%m%d"),
-}
+@type_checker
+def _format_decimal(decimal_value: Decimal) -> str:
+    """Format a finite ``Decimal`` in positional notation.
+
+    Parameters
+    ----------
+    decimal_value : Decimal
+        The number.
+
+    Returns
+    -------
+    str
+        Positional text, never an exponent.
+
+    Raises
+    ------
+    ValueError
+        When the number is ``NaN`` or infinite.
+    """
+    if not decimal_value.is_finite():
+        raise ValueError(f"cannot write a non-finite Decimal: {decimal_value}")
+    return format(decimal_value, "f")
+
+
+_TUPLE_FORMATTERS: tuple[tuple[type, Callable[[object], str]], ...] = (
+    (Decimal, lambda decimal_value: _format_decimal(cast(Decimal, decimal_value))),
+    (date, lambda date_value: cast(date, date_value).strftime("%Y%m%d")),
+)
 
 
 @type_checker
@@ -781,7 +836,7 @@ def _format(value: object) -> str:
     str
         Positional decimal, ``YYYYMMDD`` date, or ``str(value)``.
     """
-    return _DICT_FORMATTERS.get(type(value), str)(value)
+    return next((fn for cls, fn in _TUPLE_FORMATTERS if isinstance(value, cls)), str)(value)
 
 
 @type_checker
