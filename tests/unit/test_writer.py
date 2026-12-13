@@ -11,10 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from layouts_anbima import Portfolio, Position, read_portfolios, write_401
+from layouts_anbima import Portfolio, Position, read_portfolios, write_50, write_401
+from layouts_anbima._internal.utils.anbima_50 import TUPLE_CODE_PRIORITY
 
 
 PATH_FUNDO = Path(__file__).parent / "data" / "posicao_401_fundo.xml"
+PATH_50 = Path(__file__).parent / "data" / "posicao_50_fundo.xml"
 
 
 def _portfolio(
@@ -219,3 +221,428 @@ def test_write_401_writes_a_datetime_as_a_plain_date() -> None:
         tipo="GOVE", bloco="titpublico", vencimento=datetime(2028, 9, 1, 10, 30)
     )
     assert "<dtvencimento>20280901</dtvencimento>" in _xml_of(cls_position)
+
+
+def _xml_50(*, cls_position: Position | None = None) -> str:
+    """Return the 5.0 text of a fund holding the given position, if any.
+
+    Parameters
+    ----------
+    cls_position : Position or None
+        The single position of the synthetic fund.
+
+    Returns
+    -------
+    str
+        The decoded document.
+    """
+    return write_50(_portfolio(tuple_positions=tuple(filter(None, (cls_position,))))).decode()
+
+
+def test_write_50_then_read_returns_the_same_portfolio() -> None:
+    """Writing then reading the 5.0 fixture gives its portfolio back, positions included."""
+    (cls_portfolio,) = read_portfolios(PATH_50)
+    assert read_portfolios(write_50(cls_portfolio)) == [cls_portfolio]
+
+
+@pytest.mark.parametrize(
+    "str_expected",
+    [
+        "<?xml version='1.0' encoding='UTF-8'?>",
+        "head.001.001.01",
+        "<doc:SctiesBalAcctgRpt>",
+        "<hdr:BizMsgIdr>FD11222333000181_20261203</hdr:BizMsgIdr>",
+    ],
+)
+def test_write_50_emits_a_utf8_document_with_the_iso_20022_parts(*, str_expected: str) -> None:
+    """The output has the UTF-8 declaration, the BAH and the ``semt.003.001.04`` statement.
+
+    Parameters
+    ----------
+    str_expected : str
+        Text expected in the output.
+    """
+    assert str_expected in _xml_50()
+
+
+@pytest.mark.parametrize(
+    ("decimal_valor", "str_sign"),
+    [
+        (Decimal("-1500.00"), '<doc:Amt Ccy="BRL">1500.00</doc:Amt><doc:Sgn>false</doc:Sgn>'),
+        (Decimal("201.00"), '<doc:Amt Ccy="BRL">201.00</doc:Amt><doc:Sgn>true</doc:Sgn>'),
+    ],
+)
+def test_write_50_writes_the_absolute_amount_and_its_sign(
+    *, decimal_valor: Decimal, str_sign: str
+) -> None:
+    """``valor`` goes out as its absolute value, with ``Sgn`` false when negative.
+
+    Parameters
+    ----------
+    decimal_valor : decimal.Decimal
+        The signed amount of the position.
+    str_sign : str
+        Amount and sign elements expected.
+    """
+    assert str_sign in _xml_50(
+        cls_position=Position(tipo="CASH", bloco="CASH", valor=decimal_valor)
+    )
+
+
+@pytest.mark.parametrize("decimal_valor", [Decimal("-1500.00"), Decimal("201.00")])
+def test_write_50_amount_reads_back_signed(*, decimal_valor: Decimal) -> None:
+    """The signed ``valor`` survives a round trip.
+
+    Parameters
+    ----------
+    decimal_valor : decimal.Decimal
+        The signed amount of the position.
+    """
+    cls_position = Position(tipo="CASH", bloco="CASH", valor=decimal_valor)
+    assert read_portfolios(_xml_50(cls_position=cls_position).encode())[0].posicoes[0].valor == (
+        decimal_valor
+    )
+
+
+@pytest.mark.parametrize(
+    "str_expected", ["<doc:ShrtLngInd>SHRT</doc:ShrtLngInd>", "<doc:Sgn>true</doc:Sgn>"]
+)
+def test_write_50_does_not_negate_from_the_side(*, str_expected: str) -> None:
+    """A short position with a positive ``valor`` keeps ``Sgn`` true: the side is not the sign.
+
+    Parameters
+    ----------
+    str_expected : str
+        Text expected in the output.
+    """
+    cls_position = Position(tipo="FUTU", bloco="FUTU", valor=Decimal("10"), lado="V")
+    assert str_expected in _xml_50(cls_position=cls_position)
+
+
+@pytest.mark.parametrize(
+    ("str_field", "expected"),
+    [
+        ("codigo", "DOLF27"),
+        ("isin", "BRBMEFDOL000"),
+        ("cnpj", "55666777000145"),
+        ("quantidade", Decimal("10")),
+        ("preco_unitario", Decimal("5.123")),
+        ("valor", Decimal("-1500.00")),
+        ("lado", "V"),
+        ("vencimento", date(2027, 1, 4)),
+        ("bloco", "FUTU"),
+    ],
+)
+def test_write_50_rebuilds_a_position_from_its_normalised_fields(
+    *, str_field: str, expected: object
+) -> None:
+    """A position from another layout, with no raw fields, reads back with the same values.
+
+    Parameters
+    ----------
+    str_field : str
+        Position field checked.
+    expected : object
+        Value expected after the round trip.
+    """
+    cls_position = Position(
+        tipo="FUTU",
+        bloco="futuros",
+        codigo="DOLF27",
+        isin="BRBMEFDOL000",
+        cnpj="55666777000145",
+        quantidade=Decimal("10"),
+        preco_unitario=Decimal("5.123"),
+        valor=Decimal("-1500.00"),
+        lado="V",
+        vencimento=date(2027, 1, 4),
+    )
+    (cls_read,) = read_portfolios(write_50(_portfolio(tuple_positions=(cls_position,))))[
+        0
+    ].posicoes
+    assert getattr(cls_read, str_field) == expected
+
+
+@pytest.mark.parametrize(
+    ("str_field", "expected"),
+    [
+        ("quantidade", Decimal("7.50")),
+        ("preco_unitario", Decimal("9.9")),
+        ("vencimento", date(2030, 1, 1)),
+    ],
+)
+def test_write_50_keeps_the_raw_fields_over_the_normalised_ones(
+    *, str_field: str, expected: object
+) -> None:
+    """A field in ``campos`` is not overwritten by the normalised value.
+
+    Parameters
+    ----------
+    str_field : str
+        Position field checked.
+    expected : object
+        The raw value expected.
+    """
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        quantidade=Decimal("5"),
+        preco_unitario=Decimal("1"),
+        vencimento=date(2027, 1, 4),
+        campos={
+            "AggtBal/Qty/Qty/Qty/Unit": "7.50",
+            "PricDtls/Tp/Cd": "MRKT",
+            "PricDtls/Val/Amt": "9.9",
+            "FinInstrmAttrbts/MtrtyDt": "2030-01-01",
+        },
+    )
+    (cls_read,) = read_portfolios(write_50(_portfolio(tuple_positions=(cls_position,))))[
+        0
+    ].posicoes
+    assert getattr(cls_read, str_field) == expected
+
+
+def test_write_50_keeps_a_repeated_leaf_repeated() -> None:
+    """A ``path#2`` raw field comes back as the second occurrence."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        campos={"PricDtls/Tp/Cd": "MRKT", "PricDtls/Tp/Cd#2": "PAR"},
+    )
+    (cls_read,) = read_portfolios(write_50(_portfolio(tuple_positions=(cls_position,))))[
+        0
+    ].posicoes
+    assert cls_read.campos["PricDtls/Tp/Cd#2"] == "PAR"
+
+
+def test_write_50_orders_the_position_children_as_the_xsd_does() -> None:
+    """The children come out in schema order whatever the order of the fields."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        isin="BRXXXXCTF000",
+        valor=Decimal("1"),
+        quantidade=Decimal("1"),
+        campos={"AcctBaseCcyAmts/HldgVal/Amt": "1", "AggtBal/ShrtLngInd": "LONG"},
+    )
+    str_xml = _xml_50(cls_position=cls_position).partition("<doc:BalForSubAcct>")[2]
+    assert (
+        str_xml.index("<doc:FinInstrmId>")
+        < str_xml.index("<doc:AggtBal>")
+        < str_xml.index("<doc:AcctBaseCcyAmts>")
+    )
+
+
+def test_write_50_writes_the_isin_before_the_other_ids() -> None:
+    """Inside ``FinInstrmId`` the ISIN precedes the ``OthrId`` entries."""
+    cls_position = Position(tipo="CASH", bloco="CASH", isin="BRXXXXCTF000")
+    str_xml = _xml_50(cls_position=cls_position).partition("<doc:BalForSubAcct>")[2]
+    assert str_xml.index("<doc:ISIN>") < str_xml.index("<doc:OthrId>")
+
+
+@pytest.mark.parametrize(
+    ("str_tipo", "str_expected"),
+    [
+        ("FUTU", "<doc:XpryDt>2027-01-04</doc:XpryDt>"),
+        ("GOVE", "<doc:MtrtyDt>2027-01-04</doc:MtrtyDt>"),
+    ],
+)
+def test_write_50_writes_a_derivative_maturity_as_expiry(
+    *, str_tipo: str, str_expected: str
+) -> None:
+    """A derivative's maturity is ``XpryDt``, any other's ``MtrtyDt``.
+
+    Parameters
+    ----------
+    str_tipo : str
+        Position type.
+    str_expected : str
+        Element expected.
+    """
+    cls_position = Position(tipo=str_tipo, bloco=str_tipo, vencimento=date(2027, 1, 4))
+    assert str_expected in _xml_50(cls_position=cls_position)
+
+
+_PORTFOLIO_FULL = Portfolio(
+    versao="5.0",
+    tipo_carteira="fundo",
+    cnpj="11222333000181",
+    nome="FUNDO SINTETICO",
+    data_posicao=date(2026, 12, 3),
+    patrimonio_liquido=Decimal("-10.50"),
+    valor_cota=Decimal("1.123456789"),
+    cnpj_gestor="44555666000154",
+    cnpj_administrador="55666777000145",
+)
+
+
+@pytest.mark.parametrize(
+    "str_expected",
+    [
+        "<hdr:Fr><hdr:OrgId><hdr:Id><hdr:OrgId><hdr:Othr><hdr:Id>55666777000145",
+        "<hdr:To><hdr:OrgId><hdr:Id><hdr:OrgId><hdr:Othr><hdr:Id>44555666000154",
+        "<doc:Desc>FUNDO SINTETICO</doc:Desc>",
+        "1.123456789",
+    ],
+)
+def test_write_50_fills_the_header_from_the_portfolio(*, str_expected: str) -> None:
+    """Quota value, name and the BAH parties come from the portfolio.
+
+    Parameters
+    ----------
+    str_expected : str
+        Text expected in the output.
+    """
+    assert str_expected in write_50(_PORTFOLIO_FULL).decode()
+
+
+def test_write_50_reads_back_the_net_asset_and_quota_values() -> None:
+    """Net asset value (negative here) and quota value survive a round trip."""
+    (cls_back,) = read_portfolios(write_50(_PORTFOLIO_FULL))
+    assert (cls_back.patrimonio_liquido, cls_back.valor_cota) == (
+        Decimal("-10.50"),
+        Decimal("1.123456789"),
+    )
+
+
+@pytest.mark.parametrize(("str_lado", "str_side"), [("C", "LONG"), ("V", "SHRT")])
+def test_write_50_writes_the_side_through_the_inverse_of_dict_sides(
+    *, str_lado: str, str_side: str
+) -> None:
+    """``lado`` becomes ``ShrtLngInd``.
+
+    Parameters
+    ----------
+    str_lado : str
+        Side of the position.
+    str_side : str
+        ``ShrtLngInd`` text expected.
+    """
+    cls_position = Position(tipo="FUTU", bloco="FUTU", lado=str_lado)
+    assert f"<doc:ShrtLngInd>{str_side}</doc:ShrtLngInd>" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_rejects_a_side_the_layout_does_not_have() -> None:
+    """``D`` (doado, 4.01 only) has no ``ShrtLngInd``."""
+    with pytest.raises(ValueError, match="lado"):
+        _xml_50(cls_position=Position(tipo="LOAN", bloco="LOAN", lado="D"))
+
+
+def test_write_50_writes_one_balance_per_position() -> None:
+    """Each position gets its own ``BalForSubAcct``."""
+    tuple_positions = tuple(Position(tipo="CASH", bloco="CASH") for _ in range(3))
+    str_xml = write_50(_portfolio(tuple_positions=tuple_positions)).decode()
+    assert str_xml.count("<doc:BalForSubAcct>") == 3
+
+
+def test_write_50_writes_the_code_under_the_first_priority_type() -> None:
+    """The trading code goes under the first type of the priority shared with the reader."""
+    cls_position = Position(tipo="EQUI", bloco="EQUI", codigo="PETR4")
+    assert (
+        f"<doc:Id>PETR4</doc:Id><doc:Tp><doc:Prtry>{TUPLE_CODE_PRIORITY[0]}</doc:Prtry>"
+        in _xml_50(cls_position=cls_position)
+    )
+
+
+def test_write_50_does_not_duplicate_a_code_a_priority_id_already_gives() -> None:
+    """A priority id in ``campos`` is not given a second, first-priority code."""
+    cls_position = Position(
+        tipo="EQUI", bloco="EQUI", codigo="PETR", campos={"OthrId:BVMF": "PETR"}
+    )
+    assert TUPLE_CODE_PRIORITY[0] not in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_does_not_duplicate_a_quota_code_given_by_its_cnpj() -> None:
+    """A quota's code is its CNPJ, so it gets no first-priority id."""
+    cls_position = Position(
+        tipo="SHAR", bloco="SHAR", codigo="55666777000145", cnpj="55666777000145"
+    )
+    assert TUPLE_CODE_PRIORITY[0] not in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_writes_a_datetime_maturity_as_a_plain_date() -> None:
+    """A ``datetime`` maturity comes out as ``YYYY-MM-DD``, with no time."""
+    cls_position = Position(tipo="GOVE", bloco="GOVE", vencimento=datetime(2028, 9, 1, 10, 30))
+    assert "<doc:MtrtyDt>2028-09-01</doc:MtrtyDt>" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_writes_a_datetime_position_date_as_a_plain_date() -> None:
+    """A ``datetime`` position date keeps the BAH and the statement dates valid."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="fundo",
+        cnpj="11222333000181",
+        nome=None,
+        data_posicao=datetime(2026, 12, 3, 10, 30),
+    )
+    assert "<hdr:CreDt>2026-12-03T00:00:00Z</hdr:CreDt>" in write_50(cls_portfolio).decode()
+
+
+def test_write_50_keeps_a_foreign_currency_read_from_the_file() -> None:
+    """A ``Ccy`` kept in ``campos`` (here on a qualified price key) is written back."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        campos={
+            "PricDtls/Tp/Cd": "MRKT",
+            "PricDtls/Val/Amt": "2",
+            "PricDtls[MRKT]/Val/Amt@Ccy": "USD",
+        },
+    )
+    assert '<doc:Amt Ccy="USD">2</doc:Amt>' in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_round_trips_a_managed_portfolio_owned_by_a_person() -> None:
+    """A ``carteira`` keeps its kind and its CPF."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="carteira",
+        cnpj="12345678909",
+        nome=None,
+        data_posicao=date(2026, 12, 3),
+    )
+    assert read_portfolios(write_50(cls_portfolio)) == [cls_portfolio]
+
+
+@pytest.mark.parametrize(
+    "str_tag", ["AcctOwnr", "Desc", "NAVL", "TtlHldgsValOfStmt", "<hdr:Fr>", "SfkpgAcct"]
+)
+def test_write_50_leaves_out_what_the_portfolio_does_not_have(*, str_tag: str) -> None:
+    """A portfolio with no CNPJ, name, quota or net asset value gets no element for them.
+
+    Parameters
+    ----------
+    str_tag : str
+        Text that must not appear.
+    """
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="fundo",
+        cnpj=None,
+        nome=None,
+        data_posicao=date(2026, 12, 3),
+        posicoes=(Position(tipo="CASH", bloco="CASH"),),
+    )
+    assert str_tag not in write_50(cls_portfolio).decode()
+
+
+def test_write_50_rejects_a_non_finite_decimal() -> None:
+    """``NaN`` is refused instead of written."""
+    cls_position = Position(tipo="CASH", bloco="CASH", valor=Decimal("NaN"))
+    with pytest.raises(ValueError, match="non-finite"):
+        _xml_50(cls_position=cls_position)
+
+
+def test_write_50_puts_the_side_before_the_quantity_for_a_normalised_position() -> None:
+    """``ShrtLngInd`` precedes ``Qty`` in ``AggtBal`` even when it is written last."""
+    cls_position = Position(tipo="FUTU", bloco="futuros", quantidade=Decimal("10"), lado="V")
+    str_xml = _xml_50(cls_position=cls_position)
+    assert str_xml.index("<doc:ShrtLngInd>") < str_xml.index("<doc:Qty>")
+
+
+def test_write_50_gives_a_face_amount_no_currency() -> None:
+    """``FaceAmt`` is an implied-currency amount: it carries no ``Ccy`` attribute."""
+    cls_position = Position(
+        tipo="GOVE", bloco="GOVE", campos={"AggtBal/Qty/Qty/Qty/FaceAmt": "100"}
+    )
+    assert "<doc:FaceAmt>100</doc:FaceAmt>" in _xml_50(cls_position=cls_position)
