@@ -33,8 +33,8 @@ directory and the `pyproject.toml` placeholders via `envsubst`.
 ```
 src/<project_name>/
     __init__.py            # the public API surface (control it with __all__)
-    reader.py, writer.py   # read/write ANBIMA position files (4.01 and 5.0)
-    portfolio.py, position.py  # the public data model the reader returns
+    reader.py, writer.py   # read ANBIMA position files (4.01 and 5.0); write 4.01 only
+    portfolio.py, position.py  # the public data model (reader output, writer input)
     _internal/             # PRIVATE — ships in the wheel, but not a public API
         utils/             # vendored helpers (dtypes, tabular_reader, retry/, http_downloader,
                            #   text, zip_extractor, br_identifiers, typing/)
