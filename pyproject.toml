@@ -40,6 +40,10 @@ openpyxl = ">=3.1.0"
 defusedxml = ">=0.7"
 purepii-br = ">=2.0.0"
 pure-schema-regimes = ">=0.1.0,<0.2"
+lxml = {version = ">=5", optional = true}
+
+[tool.poetry.extras]
+xsd = ["lxml"]
 
 [tool.poetry.group.dev.dependencies]
 poethepoet = ">=0.35"

@@ -372,3 +372,63 @@ def test_read_portfolios_invalid_number_names_the_field() -> None:
     bytes_xml = PATH_401.read_bytes().replace(b"<patliq>1234567.89", b"<patliq>12,5")
     with pytest.raises(ValueError, match="patliq"):
         read_portfolios(bytes_xml)
+
+
+_XSD_401 = """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="arquivoposicao_4_01"><xs:complexType>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="fundo" type="xs:anyType"/>
+      <xs:element name="carteira" type="xs:anyType"/>
+    </xs:choice>
+  </xs:complexType></xs:element>
+</xs:schema>"""
+
+
+def test_read_portfolios_validate_needs_schema_dir() -> None:
+    """``validate=True`` without a schema folder fails before reading anything."""
+    with pytest.raises(ValueError, match="schema_dir"):
+        read_portfolios(PATH_401, validate=True)
+
+
+def test_read_portfolios_validate_accepts_a_conforming_file(tmp_path: Path) -> None:
+    """A conforming file reads exactly as without validation."""
+    pytest.importorskip("lxml")
+    (tmp_path / "sPosicao_401.xsd").write_text(_XSD_401)
+    assert read_portfolios(PATH_401, validate=True, schema_dir=tmp_path) == read_portfolios(
+        PATH_401
+    )
+
+
+def test_read_portfolios_validate_names_element_and_line(tmp_path: Path) -> None:
+    """A nonconforming file raises with the element and the line."""
+    pytest.importorskip("lxml")
+    (tmp_path / "sPosicao_401.xsd").write_text(_XSD_401)
+    bytes_end = b"</arquivoposicao_4_01>"
+    bytes_bad = PATH_401.read_bytes().replace(bytes_end, b"<bogus/>" + bytes_end)
+    with pytest.raises(ValueError, match=r"line \d+: .*bogus"):
+        read_portfolios(bytes_bad, validate=True, schema_dir=str(tmp_path))
+
+
+def test_read_portfolios_validate_names_a_missing_schema(tmp_path: Path) -> None:
+    """A schema missing from ``schema_dir`` raises a ValueError that names the file."""
+    pytest.importorskip("lxml")
+    with pytest.raises(ValueError, match="sPosicao_401.xsd"):
+        read_portfolios(PATH_401, validate=True, schema_dir=tmp_path)
+
+
+def test_read_positions_validates_when_asked(tmp_path: Path) -> None:
+    """``read_positions`` forwards ``validate`` and ``schema_dir`` to the reader."""
+    pytest.importorskip("lxml")
+    with pytest.raises(ValueError, match="sPosicao_401.xsd"):
+        read_positions(PATH_401, validate=True, schema_dir=tmp_path)
+
+
+def test_read_portfolios_validate_wraps_an_lxml_parse_error(tmp_path: Path) -> None:
+    """A document lxml cannot parse, though defusedxml accepted it, raises ValueError."""
+    pytest.importorskip("lxml")
+    (tmp_path / "sPosicao_401.xsd").write_text(_XSD_401)
+    bytes_deep = (
+        b"<arquivoposicao_4_01>" + b"<x>" * 300 + b"</x>" * 300 + b"</arquivoposicao_4_01>"
+    )
+    with pytest.raises(ValueError, match="cannot load the document"):
+        read_portfolios(bytes_deep, validate=True, schema_dir=tmp_path)

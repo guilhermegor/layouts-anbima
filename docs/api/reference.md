@@ -9,7 +9,7 @@ Interface pública desta biblioteca. Tudo o que está aqui é importável direto
 
 ## Leitura
 
-### `read_portfolios(source: Source) -> list[Portfolio]`
+### `read_portfolios(source: Source, *, validate: bool = False, schema_dir: str | Path | None = None) -> list[Portfolio]`
 
 Lê um arquivo de posição ANBIMA, versão 4.01 ou 5.0, e devolve uma `Portfolio` por fundo ou
 carteira administrada do arquivo. A versão é detectada pela raiz do XML.
@@ -24,9 +24,17 @@ número ou uma data inválidos (a mensagem cita o campo), ou quando a 4.01 traz 
 conhece. Um XML malformado levanta `xml.etree.ElementTree.ParseError`; um caminho inexistente,
 `FileNotFoundError`.
 
-### `read_positions(source: Source) -> pandas.DataFrame`
+**Validação opcional contra o XSD.** Com `validate=True`, o arquivo é validado antes da
+leitura; cada erro cita o elemento e a linha. Exige o extra `xsd` (`pip install
+'layouts-anbima[xsd]'`, que traz o `lxml`) e `schema_dir`, a pasta com os XSDs oficiais da
+ANBIMA, que o pacote não distribui: `sPosicao_401.xsd` para a 4.01 e `SchemaPosicaoAtivos.xsd`
+(com `head.001.001.01.xsd`, `semt.003.001.04.xsd` e `SchemaBalanceForSubAccountBrazil.xsd`)
+para a 5.0, baixados da página Serviços Fiduciários da ANBIMA. Sem `lxml`, levanta
+`ImportError`; o parser não resolve entidades nem acessa a rede.
 
-Atalho para `positions_frame(read_portfolios(source))`.
+### `read_positions(source: Source, *, validate: bool = False, schema_dir=None) -> pandas.DataFrame`
+
+Atalho para `positions_frame(read_portfolios(source, validate=validate, schema_dir=schema_dir))`.
 
 ### `positions_frame(list_portfolios: Iterable[Portfolio]) -> pandas.DataFrame`
 

@@ -69,7 +69,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .venv
-          key: venv-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('poetry.lock', 'pyproject.toml') }}
+          key: venv-xsd-${{ runner.os }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('poetry.lock', 'pyproject.toml') }}
 
       - name: Install Dependencies
         if: steps.cached-venv.outputs.cache-hit != 'true'
@@ -85,7 +85,7 @@ jobs:
           ' > pyproject.toml
 
           echo "No groups to exclude, installing all dependencies"
-          poetry install --no-interaction --no-root
+          poetry install --no-interaction --no-root --extras xsd
 
           mv pyproject.original.toml pyproject.toml
           poetry env activate

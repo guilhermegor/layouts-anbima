@@ -20,6 +20,7 @@ layers:
       win32com: "Outlook COM automation, wrapped by utils.ms_office.outlook_gateway (Windows only)"
       requests: "HTTP transport, wrapped by utils.http_downloader"
       urllib3: "retry/backoff policy used by the download seam"
+      lxml: "optional xsd extra: XSD validation, imported lazily by utils.anbima_reader.validate_xml"
       defusedxml: "hardened XML parsing at the ingestion trust boundary"
       beartype: "runtime type-checking engine behind utils.typing"
       purepii_br: "CNPJ/CPF helpers, re-exported by utils.br_identifiers"
