@@ -17,7 +17,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 from itertools import chain
 from operator import attrgetter
 import re
@@ -75,6 +75,8 @@ DICT_ALIASES = {
     "PricDtls/Tp/Cd": "PricDtls/Val/Amt",
 }
 STR_OTHER_ID = "OthrId:"
+INT_AMOUNT_INTEGER_DIGITS = 13
+INT_AMOUNT_DECIMALS = 5
 
 
 @type_checker
@@ -875,6 +877,39 @@ def _qualified(str_prefix: str, *, str_name: str) -> str:
 
 
 @type_checker
+def _amount_text(decimal_value: Decimal) -> str:
+    """Format a financial amount for the 5.0 schema: 5 decimal places, 13 integer digits.
+
+    Excess decimal places are cut (``ROUND_DOWN``), never rounded up.
+
+    Parameters
+    ----------
+    decimal_value : decimal.Decimal
+        The amount.
+
+    Returns
+    -------
+    str
+        Positional text with at most 5 decimal places.
+
+    Raises
+    ------
+    ValueError
+        When the number is not finite or its integer part has more than 13 digits.
+    """
+    str_text = _decimal_text(decimal_value)
+    if len(str_text.lstrip("-").partition(".")[0]) > INT_AMOUNT_INTEGER_DIGITS:
+        raise ValueError(
+            f"{decimal_value} has more than {INT_AMOUNT_INTEGER_DIGITS} integer digits"
+        )
+    return _decimal_text(
+        decimal_value.quantize(Decimal(1).scaleb(-INT_AMOUNT_DECIMALS), rounding=ROUND_DOWN)
+        if len(str_text.partition(".")[2]) > INT_AMOUNT_DECIMALS
+        else decimal_value
+    )
+
+
+@type_checker
 def _iso_date(date_value: date) -> str:
     """Format a date as ``YYYY-MM-DD``, dropping the time of a ``datetime``.
 
@@ -1045,7 +1080,7 @@ def _amount_leaves(str_path: str, *, decimal_value: Decimal | None) -> list[tupl
         []
         if decimal_value is None
         else [
-            (f"{str_path}/Amt", _decimal_text(abs(decimal_value))),
+            (f"{str_path}/Amt", _amount_text(abs(decimal_value))),
             (f"{str_path}/Sgn", "false" if decimal_value < 0 else "true"),
         ]
     )
@@ -1207,7 +1242,7 @@ def _write_account(element_report: Element, *, cls_portfolio: Portfolio) -> None
         if cls_portfolio.valor_cota is None
         else [
             ("PricDtls/Tp/Cd", "NAVL"),
-            ("PricDtls/Val/Amt", _decimal_text(cls_portfolio.valor_cota)),
+            ("PricDtls/Val/Amt", _amount_text(cls_portfolio.valor_cota)),
         ]
     )
     _write_leaves(
@@ -1301,7 +1336,11 @@ def _defaults(cls_position: Position) -> dict[str, str]:
             "PricDtls/Tp/Cd": (
                 None if cls_position.preco_unitario is None else STR_POSITION_PRICE_TYPE
             ),
-            "PricDtls/Val/Amt": _text_or_none(cls_position.preco_unitario),
+            "PricDtls/Val/Amt": (
+                None
+                if cls_position.preco_unitario is None
+                else _amount_text(cls_position.preco_unitario)
+            ),
             str_maturity: (
                 None if cls_position.vencimento is None else _iso_date(cls_position.vencimento)
             ),

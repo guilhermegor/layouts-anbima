@@ -470,7 +470,7 @@ _PORTFOLIO_FULL = Portfolio(
     nome="FUNDO SINTETICO",
     data_posicao=date(2026, 12, 3),
     patrimonio_liquido=Decimal("-10.50"),
-    valor_cota=Decimal("1.123456789"),
+    valor_cota=Decimal("1.12345"),
     cnpj_gestor="44555666000154",
     cnpj_administrador="55666777000145",
 )
@@ -482,7 +482,7 @@ _PORTFOLIO_FULL = Portfolio(
         "<hdr:Fr><hdr:OrgId><hdr:Id><hdr:OrgId><hdr:Othr><hdr:Id>55666777000145",
         "<hdr:To><hdr:OrgId><hdr:Id><hdr:OrgId><hdr:Othr><hdr:Id>44555666000154",
         "<doc:Desc>FUNDO SINTETICO</doc:Desc>",
-        "1.123456789",
+        "1.12345",
     ],
 )
 def test_write_50_fills_the_header_from_the_portfolio(*, str_expected: str) -> None:
@@ -501,7 +501,7 @@ def test_write_50_reads_back_the_net_asset_and_quota_values() -> None:
     (cls_back,) = read_portfolios(write_50(_PORTFOLIO_FULL))
     assert (cls_back.patrimonio_liquido, cls_back.valor_cota) == (
         Decimal("-10.50"),
-        Decimal("1.123456789"),
+        Decimal("1.12345"),
     )
 
 
@@ -646,3 +646,40 @@ def test_write_50_gives_a_face_amount_no_currency() -> None:
         tipo="GOVE", bloco="GOVE", campos={"AggtBal/Qty/Qty/Qty/FaceAmt": "100"}
     )
     assert "<doc:FaceAmt>100</doc:FaceAmt>" in _xml_50(cls_position=cls_position)
+
+
+@pytest.mark.parametrize(
+    ("decimal_valor", "str_expected"),
+    [
+        (Decimal("1.12345"), '<doc:Amt Ccy="BRL">1.12345</doc:Amt>'),
+        (Decimal("-9.999999"), '<doc:Amt Ccy="BRL">9.99999</doc:Amt>'),
+        (Decimal("1E+7"), '<doc:Amt Ccy="BRL">10000000</doc:Amt>'),
+    ],
+)
+def test_write_50_cuts_an_amount_to_5_decimals_without_rounding_up(
+    *, decimal_valor: Decimal, str_expected: str
+) -> None:
+    """Excess decimal places of a financial amount are truncated (``ROUND_DOWN``).
+
+    Parameters
+    ----------
+    decimal_valor : decimal.Decimal
+        The amount of the position.
+    str_expected : str
+        Amount element expected.
+    """
+    cls_position = Position(tipo="CASH", bloco="CASH", valor=decimal_valor)
+    assert str_expected in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_accepts_an_amount_of_13_integer_digits() -> None:
+    """The largest amount that fits the schema is written."""
+    cls_position = Position(tipo="CASH", bloco="CASH", valor=Decimal("9999999999999.99999"))
+    assert "9999999999999.99999" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_refuses_an_amount_over_13_integer_digits() -> None:
+    """An amount with more than 13 integer digits is refused."""
+    cls_position = Position(tipo="CASH", bloco="CASH", valor=Decimal("10000000000000"))
+    with pytest.raises(ValueError, match="integer digits"):
+        _xml_50(cls_position=cls_position)

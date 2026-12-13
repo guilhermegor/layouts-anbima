@@ -85,6 +85,7 @@ Cada posição vira um `BalForSubAcct`. Devolve o documento XML em UTF-8.
   4.01) levanta `ValueError`.
 - `valor` é escrito em `HldgVal/Amt` pelo valor absoluto, e `Sgn` é `false` quando `valor` é
   negativo. O sinal vem de `valor`, nunca de `lado`.
+- Valores financeiros (`valor`, `preco_unitario`, `valor_cota`, `patrimonio_liquido`) saem com no máximo 5 casas decimais, cortadas sem arredondar (`ROUND_DOWN`), e com no máximo 13 dígitos inteiros; acima disso levanta `ValueError` (limites do Q&A 5.0 da ANBIMA). `quantidade` sai como está.
 - A prioridade de identificação (`TUPLE_CODE_PRIORITY`) é a mesma constante que a leitura usa; um
   `codigo` sem id correspondente em `campos` sai sob o primeiro tipo dela.
 - Os `Position.campos` de uma posição lida de um arquivo 5.0 são escritos como estão e prevalecem
