@@ -50,6 +50,18 @@ TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTR
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
 TUPLE_FALSE_BOOLEANS = ("false", "0")
 DICT_FILE_TYPES = {"POSICAOCARTEIRA": "carteira", "POSICAOFUNDO": "fundo"}
+TUPLE_REPORT_CHILDREN = (
+    "Pgntn",
+    "StmtGnlDtls",
+    "AcctOwnr",
+    "SfkpgAcct",
+    "AcctSvcr",
+    "BalForAcct",
+    "SubAcctDtls",
+    "AcctBaseCcyTtlAmts",
+    "SplmtryData",
+)
+TUPLE_SUB_ACCOUNT_CHILDREN = ("SfkpgAcct", "ActvtyInd", "BalForSubAcct", "SplmtryData")
 DICT_SIDES = {"LONG": "C", "SHRT": "V"}
 DICT_SIDES_INVERSE = {str_side: str_code for str_code, str_side in DICT_SIDES.items()}
 DICT_NAMESPACES = {
@@ -545,7 +557,12 @@ def _read_report(element_report: Element) -> Portfolio:
     Raises
     ------
     ValueError
-        When the statement has no ``StmtGnlDtls/StmtDtTm``.
+        When the statement has no ``StmtGnlDtls/StmtDtTm``, or has an unknown structure.
+
+    Notes
+    -----
+    A ``StmtDtTm/DtTm`` with a UTC offset keeps the calendar date as written (its first 10
+    characters), without converting to UTC.
     """
     str_data = _first_text(
         element_report, tuple_paths=("StmtGnlDtls/StmtDtTm/Dt", "StmtGnlDtls/StmtDtTm/DtTm")
@@ -553,6 +570,7 @@ def _read_report(element_report: Element) -> Portfolio:
     dt_posicao = to_date(str_data, str_field="StmtDtTm")
     if dt_posicao is None:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
+    _check_structure(element_report)
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
     str_arquivo = dict_ids.get("TIPOARQUIVO")
@@ -577,6 +595,91 @@ def _read_report(element_report: Element) -> Portfolio:
             for element_balance in element_report.findall("./{*}SubAcctDtls/{*}BalForSubAcct")
         ),
     )
+
+
+@type_checker
+def _unknown_children(element_parent: Element, *, tuple_known: tuple[str, ...]) -> list[str]:
+    """Return the local names of the children of a node that are not in the known set.
+
+    Parameters
+    ----------
+    element_parent : xml.etree.ElementTree.Element
+        Node whose children are checked.
+    tuple_known : tuple of str
+        Accepted local names.
+
+    Returns
+    -------
+    list of str
+        The unknown names, in document order.
+    """
+    return [
+        local_name(element_child.tag)
+        for element_child in element_parent
+        if local_name(element_child.tag) not in tuple_known
+    ]
+
+
+@type_checker
+def _unknown_in_sub_accounts(element_report: Element) -> list[str]:
+    """Return the unknown children found under every ``SubAcctDtls`` of a statement.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+
+    Returns
+    -------
+    list of str
+        The unknown local names, in document order.
+    """
+    return list(
+        chain.from_iterable(
+            _unknown_children(element_sub, tuple_known=TUPLE_SUB_ACCOUNT_CHILDREN)
+            for element_sub in element_report.findall("./{*}SubAcctDtls")
+        )
+    )
+
+
+@type_checker
+def _check_structure(element_report: Element) -> None:
+    """Refuse a statement whose content the reader would drop without a trace.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+
+    Raises
+    ------
+    ValueError
+        When a child of the statement or of a ``SubAcctDtls`` is not a known element, or the
+        statement has more than one ``BalForAcct``.
+    """
+    list_unknown = _unknown_children(element_report, tuple_known=TUPLE_REPORT_CHILDREN)
+    list_unknown += _unknown_in_sub_accounts(element_report)
+    if list_unknown:
+        raise ValueError(f"unknown 5.0 element <{list_unknown[0]}> under <{STR_REPORT_TAG}>")
+    _check_single_header(element_report)
+
+
+@type_checker
+def _check_single_header(element_report: Element) -> None:
+    """Require at most one ``BalForAcct``, since only the first is read.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+
+    Raises
+    ------
+    ValueError
+        When the statement has more than one ``BalForAcct``.
+    """
+    if len(element_report.findall("./{*}BalForAcct")) > 1:
+        raise ValueError(f"<{STR_REPORT_TAG}> has more than one BalForAcct")
 
 
 @type_checker
@@ -665,9 +768,8 @@ def _read_position(element_balance: Element) -> Position:
     """
     dict_ids = _other_ids(_find(element_balance, str_path="FinInstrmId"))
     str_bloco = _level_1(dict_ids)
-    str_quantidade = _first_text(
-        element_balance, tuple_paths=("AggtBal/Qty/Qty/Qty/Unit", "AggtBal/Qty/Qty/Qty/FaceAmt")
-    )
+    str_quantidade = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/Unit")
+    str_nominal = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/FaceAmt")
     str_date_tag, str_vencimento = next(
         (
             (str_path.rpartition("/")[2], str_text)
@@ -682,7 +784,8 @@ def _read_position(element_balance: Element) -> Position:
         codigo=_position_code(dict_ids, str_bloco=str_bloco),
         isin=_text(element_balance, str_path="FinInstrmId/ISIN"),
         cnpj=to_cnpj(dict_ids.get("CNPJ")),
-        quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty"),
+        quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty/Unit"),
+        valor_nominal=to_decimal(str_nominal, str_field="AggtBal/Qty/FaceAmt"),
         preco_unitario=to_decimal(_market_price(element_balance), str_field="PricDtls"),
         valor=_signed_amount(element_balance, str_path="AcctBaseCcyAmts/HldgVal"),
         lado=DICT_SIDES.get(_text(element_balance, str_path="AggtBal/ShrtLngInd") or ""),

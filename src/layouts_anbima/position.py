@@ -51,6 +51,9 @@ class Position(metaclass=TypeChecker):
         Maturity (or exercise date, for flexible options).
     campos : dict of str to str
         Every field read from the block, unconverted, for what the model does not normalise.
+    valor_nominal : decimal.Decimal or None
+        Nominal (face) amount, from the 5.0 ``FaceAmt``; kept apart from ``quantidade``, which
+        is always a unit count. ``None`` when the layout gives none.
     """
 
     tipo: str
@@ -64,6 +67,7 @@ class Position(metaclass=TypeChecker):
     lado: str | None = None
     vencimento: date | None = None
     campos: dict[str, str] = field(default_factory=dict, hash=False)
+    valor_nominal: Decimal | None = None
 
     @property
     def is_derivativo(self) -> bool:

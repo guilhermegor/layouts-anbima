@@ -227,3 +227,78 @@ def test_read_50_present_level_1_table_does_not_warn() -> None:
         warnings.simplefilter("always")
         read_portfolios(BYTES_PAGED)
     assert [str(w.message) for w in list_caught] == []
+
+
+def _with_quantity(str_inner: str) -> bytes:
+    """Return the paged fixture with the first position's quantity replaced."""
+    return re.sub(
+        r"<doc:Qty><doc:Qty><doc:Qty>.*?</doc:Qty></doc:Qty></doc:Qty>",
+        f"<doc:Qty><doc:Qty><doc:Qty>{str_inner}</doc:Qty></doc:Qty></doc:Qty>",
+        BYTES_PAGED.decode(),
+        count=1,
+    ).encode()
+
+
+def test_read_50_face_amount_goes_to_valor_nominal() -> None:
+    """``FaceAmt`` is the nominal value, kept apart from the unit count."""
+    position = read_portfolios(_with_quantity("<doc:FaceAmt>1000.50</doc:FaceAmt>"))[0].posicoes[0]
+    assert position.valor_nominal == Decimal("1000.50")
+
+
+def test_read_50_face_amount_is_not_a_quantity() -> None:
+    """With only a ``FaceAmt``, ``quantidade`` stays unknown instead of the nominal."""
+    position = read_portfolios(_with_quantity("<doc:FaceAmt>1000.50</doc:FaceAmt>"))[0].posicoes[0]
+    assert position.quantidade is None
+
+
+def test_read_50_units_stay_the_quantity() -> None:
+    """A ``Unit`` count is the quantity and leaves ``valor_nominal`` empty."""
+    position = read_portfolios(_with_quantity("<doc:Unit>7</doc:Unit>"))[0].posicoes[0]
+    assert (position.quantidade, position.valor_nominal) == (Decimal("7"), None)
+
+
+def test_read_50_utc_offset_keeps_the_written_calendar_date() -> None:
+    """``DtTm`` 23:30 at -03:00 is the 3rd as written, not the 4th in UTC."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "<doc:Dt>2026-12-03</doc:Dt>", "<doc:DtTm>2026-12-03T23:30:00-03:00</doc:DtTm>"
+    )
+    assert read_portfolios(str_xml.encode())[0].data_posicao.isoformat() == "2026-12-03"
+
+
+def test_read_50_unknown_report_child_is_refused() -> None:
+    """A statement element the reader does not know raises, as 4.01 does."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>", "<doc:Mystery>x</doc:Mystery></doc:SctiesBalAcctgRpt>", 1
+    )
+    with pytest.raises(ValueError, match="unknown 5.0 element <Mystery>"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_unknown_sub_account_child_is_refused() -> None:
+    """A sibling of ``BalForSubAcct`` that would be dropped raises."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SubAcctDtls>", "<doc:Mystery>x</doc:Mystery></doc:SubAcctDtls>", 1
+    )
+    with pytest.raises(ValueError, match="unknown 5.0 element <Mystery>"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_second_header_balance_is_refused() -> None:
+    """A second ``BalForAcct`` would be dropped silently, so it raises."""
+    str_xml = BYTES_PAGED.decode()
+    str_start = str_xml.index("<doc:BalForAcct>")
+    str_end = str_xml.index("</doc:BalForAcct>") + len("</doc:BalForAcct>")
+    str_block = str_xml[str_start:str_end]
+    with pytest.raises(ValueError, match="BalForAcct"):
+        read_portfolios(str_xml.replace(str_block, str_block + str_block, 1).encode())
+
+
+def test_read_50_and_401_give_the_same_cnpj_for_the_same_fund() -> None:
+    """A masked 5.0 CNPJ and the bare 4.01 one are the same string."""
+    str_50 = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
+    str_masked = str_50.replace(
+        "<doc:Id>11222333000181</doc:Id><doc:Tp><doc:Prtry>CNPJ",
+        "<doc:Id>11.222.333/0001-81</doc:Id><doc:Tp><doc:Prtry>CNPJ",
+    )
+    cnpj_401 = read_portfolios((PATH_DATA / "posicao_401_fundo.xml").read_bytes())[0].cnpj
+    assert read_portfolios(str_masked.encode())[0].cnpj == cnpj_401
