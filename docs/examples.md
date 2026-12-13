@@ -8,24 +8,51 @@ receita é independente — copie e ajuste.
 
 ---
 
-## Receita: <uma tarefa comum>
-
-Descreva em poucas palavras o problema que esta receita resolve e, em seguida, mostre o menor
-trecho que funciona.
+## Receita: posições de um arquivo em um DataFrame
 
 ```python
-from <project_name> import main
+from layouts_anbima import read_positions
 
-
-# Replace with a real, runnable example of your public API.
-main()
+df_posicoes = read_positions("FD11222333000181_20261203.xml")
+df_posicoes[["cnpj_carteira", "tipo", "codigo", "valor", "is_derivativo"]]
 ```
 
-## Receita: <outra tarefa>
+A versão (4.01 ou 5.0) é detectada sozinha.
 
-Adicione uma seção `##` por receita. Os comentários no código devem explicar **por quê**, não
-apenas o quê.
+## Receita: só os derivativos que o fundo detém diretamente
 
 ```python
-# Replace with a second illustrative example.
+from layouts_anbima import read_positions
+
+df_posicoes = read_positions("FD11222333000181_20261203.xml")
+df_derivativos = df_posicoes[df_posicoes["is_derivativo"]]
 ```
+
+Cotas de outros fundos aparecem como `tipo == "SHAR"`, com o CNPJ do fundo investido em
+`cnpj`. Os derivativos desse fundo investido não entram no arquivo do fundo que investe.
+
+## Receita: vários arquivos de uma vez
+
+```python
+from pathlib import Path
+
+from layouts_anbima import positions_frame, read_portfolios
+
+list_carteiras = [
+    cls_carteira
+    for path_xml in Path("posicoes").glob("*.xml")
+    for cls_carteira in read_portfolios(path_xml)
+]
+df_posicoes = positions_frame(list_carteiras)
+```
+
+## Receita: um campo que o modelo não normaliza
+
+```python
+from layouts_anbima import read_portfolios
+
+(cls_fundo,) = read_portfolios("FD11222333000181_20261203.xml")
+list_hedge = [p.campos.get("hedge") for p in cls_fundo.posicoes if p.bloco == "futuros"]
+```
+
+Todo campo do bloco fica em `Position.campos`, sem conversão.

@@ -1,0 +1,107 @@
+"""Seam owning the public reader's vendors: ``defusedxml`` parsing and the ``pandas`` frame.
+
+Parsing goes through :mod:`defusedxml`, never bare :mod:`xml.etree.ElementTree`, because a
+position file is an external input (entity expansion, external entity resolution).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import fields
+from io import BufferedIOBase
+from pathlib import Path
+from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
+
+from defusedxml.ElementTree import fromstring, parse
+import pandas as pd
+
+from layouts_anbima._internal.utils.typing import type_checker
+from layouts_anbima.portfolio import Portfolio
+from layouts_anbima.position import Position
+
+
+TUPLE_PORTFOLIO_COLUMNS = (
+    "versao",
+    "tipo_carteira",
+    "cnpj_carteira",
+    "nome_carteira",
+    "data_posicao",
+    "patrimonio_liquido",
+)
+TUPLE_POSITION_COLUMNS = (
+    *(cls_field.name for cls_field in fields(Position) if cls_field.name != "campos"),
+    "is_derivativo",
+)
+
+
+@type_checker
+def load_root(source: Path | bytes | BufferedIOBase) -> Element:
+    """Parse an XML document into its root element.
+
+    Parameters
+    ----------
+    source : pathlib.Path, bytes or io.BufferedIOBase
+        A file path, the document bytes or an open binary stream.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element
+        The document root.
+    """
+    if isinstance(source, bytes):
+        return fromstring(source)
+    return parse(source).getroot()
+
+
+@type_checker
+def build_positions_frame(list_portfolios: Iterable[Portfolio]) -> pd.DataFrame:
+    """Flatten portfolios into one row per position.
+
+    Parameters
+    ----------
+    list_portfolios : iterable of Portfolio
+        Portfolios from one or many files.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``TUPLE_PORTFOLIO_COLUMNS`` followed by ``TUPLE_POSITION_COLUMNS``. Amounts are
+        ``Decimal`` (``object`` dtype), dates are ``datetime.date``, ``is_derivativo`` is
+        ``bool``. The raw ``campos`` stay on the model, out of the frame.
+    """
+    list_records = [
+        _position_record(cls_portfolio, cls_position=cls_position)
+        for cls_portfolio in list_portfolios
+        for cls_position in cls_portfolio.posicoes
+    ]
+    df_positions = pd.DataFrame.from_records(
+        list_records, columns=[*TUPLE_PORTFOLIO_COLUMNS, *TUPLE_POSITION_COLUMNS]
+    )
+    return df_positions.astype({"is_derivativo": "bool"})
+
+
+@type_checker
+def _position_record(cls_portfolio: Portfolio, *, cls_position: Position) -> dict[str, object]:
+    """Return one frame row: the portfolio columns, then the position columns.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The position's portfolio.
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    dict[str, object]
+        Column value by column name.
+    """
+    return {
+        "versao": cls_portfolio.versao,
+        "tipo_carteira": cls_portfolio.tipo_carteira,
+        "cnpj_carteira": cls_portfolio.cnpj,
+        "nome_carteira": cls_portfolio.nome,
+        "data_posicao": cls_portfolio.data_posicao,
+        "patrimonio_liquido": cls_portfolio.patrimonio_liquido,
+        **{str_col: getattr(cls_position, str_col) for str_col in TUPLE_POSITION_COLUMNS},
+    }
