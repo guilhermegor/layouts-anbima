@@ -10,10 +10,18 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosi
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
-from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
+from layouts_anbima._internal.utils.anbima_50 import local_name
+from layouts_anbima._internal.utils.anbima_values import (
+    CTX_EXACT,
+    to_cnpj,
+    to_date,
+    to_decimal,
+    to_holder_id,
+    to_text,
+)
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
@@ -22,6 +30,14 @@ from layouts_anbima.position import Position
 STR_ROOT_TAG = "arquivoposicao_4_01"
 STR_VERSION = "4.01"
 TUPLE_PORTFOLIO_TAGS = ("fundo", "carteira")
+TUPLE_NON_POSITION_TAGS = (
+    "header",
+    "despesas",
+    "outrasdespesas",
+    "provisao",
+    "corretagem",
+    "partplanprev",
+)
 
 
 @dataclass(frozen=True)
@@ -89,9 +105,9 @@ DICT_BLOCKS: dict[str, BlockMap] = {
         "OPTN", ("codoper",), ("quantidade",), "puposicao", ("valorfinanceiro",)
     ),
     "termorv": BlockMap("FWRD", ("ativo",), ("quantidade",), "puposicao", ("valorfinanceiro",)),
-    "termorf": BlockMap("FWRD", (), ("qtd",), "puposicao", ("valorfin",)),
+    "termorf": BlockMap("FWRD", (), ("qtd",), "puposicao", ("valorfinanceiro",)),
     "forwardsmoedas": BlockMap("FWRD", (), (), None, ("valorfinanceiro",)),
-    "futuros": BlockMap("FUTU", ("ativo", "serie"), ("quantidade",), None, ("vltotalpos",)),
+    "futuros": BlockMap("FUTU", ("ativo", "serie"), ("quantidade",), None, ("vlajuste",)),
     "swap": BlockMap("SWAP", (), (), None, (), "cnpjcontraparte"),
     "caixa": BlockMap("CASH", ("isininstituicao",), (), None, ("saldo",), None, None),
     "cotas": BlockMap(
@@ -119,7 +135,7 @@ def is_401(element_root: Element) -> bool:
     bool
         ``True`` for an ``arquivoposicao_4_01`` root.
     """
-    return element_root.tag == STR_ROOT_TAG
+    return local_name(element_root.tag) == STR_ROOT_TAG
 
 
 @type_checker
@@ -135,13 +151,49 @@ def read_401(element_root: Element) -> list[Portfolio]:
     -------
     list of Portfolio
         One portfolio per ``fundo``/``carteira``, in file order. Blocks that are not
-        positions (``header``, ``despesas``, ``provisao``, ``corretagem``...) are skipped.
+        positions (``TUPLE_NON_POSITION_TAGS``) are skipped.
+
+    Raises
+    ------
+    ValueError
+        When the root holds anything but ``fundo``/``carteira``, or a portfolio holds a block
+        that is neither a position nor a known non-position one.
     """
-    return [
-        _read_portfolio(element_portfolio)
-        for element_portfolio in element_root
-        if element_portfolio.tag in TUPLE_PORTFOLIO_TAGS
-    ]
+    _strip_namespaces(element_root)
+    _require_portfolios_only(element_root)
+    return [_read_portfolio(element_portfolio) for element_portfolio in element_root]
+
+
+@type_checker
+def _strip_namespaces(element_root: Element) -> None:
+    """Rename every element of the tree to its local name, in place.
+
+    Parameters
+    ----------
+    element_root : xml.etree.ElementTree.Element
+        The ``arquivoposicao_4_01`` root, parsed by this package for this call.
+    """
+    for element_node in element_root.iter():
+        element_node.tag = local_name(element_node.tag)
+
+
+@type_checker
+def _require_portfolios_only(element_root: Element) -> None:
+    """Require every root child to be a ``fundo`` or ``carteira``.
+
+    Parameters
+    ----------
+    element_root : xml.etree.ElementTree.Element
+        The root, with local-name tags.
+
+    Raises
+    ------
+    ValueError
+        When a root child is neither ``fundo`` nor ``carteira``.
+    """
+    list_stray = [el.tag for el in element_root if el.tag not in TUPLE_PORTFOLIO_TAGS]
+    if list_stray:
+        raise ValueError(f"unexpected <{list_stray[0]}> under <{STR_ROOT_TAG}>")
 
 
 @type_checker
@@ -171,19 +223,48 @@ def _read_portfolio(element_portfolio: Element) -> Portfolio:
     return Portfolio(
         versao=STR_VERSION,
         tipo_carteira=element_portfolio.tag,
-        cnpj=to_text(dict_header.get(str_cnpj_key)),
+        cnpj=to_holder_id(
+            dict_header.get(str_cnpj_key), bool_person=element_portfolio.tag == "carteira"
+        ),
         nome=to_text(dict_header.get("nome")),
         data_posicao=dt_posicao,
         patrimonio_liquido=to_decimal(dict_header.get("patliq"), str_field="patliq"),
         valor_cota=to_decimal(dict_header.get("valorcota"), str_field="valorcota"),
-        cnpj_gestor=to_text(dict_header.get("cnpjgestor")),
-        cnpj_administrador=to_text(dict_header.get("cnpjadm")),
+        cnpj_gestor=to_cnpj(dict_header.get("cnpjgestor")),
+        cnpj_administrador=to_cnpj(dict_header.get("cnpjadm")),
         posicoes=tuple(
             _read_position(element_block)
             for element_block in element_portfolio
-            if element_block.tag in DICT_BLOCKS
+            if _is_position_block(element_block)
         ),
     )
+
+
+@type_checker
+def _is_position_block(element_block: Element) -> bool:
+    """Return whether a portfolio child is a position block.
+
+    Parameters
+    ----------
+    element_block : xml.etree.ElementTree.Element
+        A child of ``fundo`` or ``carteira``.
+
+    Returns
+    -------
+    bool
+        ``True`` for a mapped position block, ``False`` for a known non-position one.
+
+    Raises
+    ------
+    ValueError
+        When the tag is in neither set, so no block is dropped without a trace.
+    """
+    bool_position = element_block.tag in DICT_BLOCKS
+    if not (bool_position or element_block.tag in TUPLE_NON_POSITION_TAGS):
+        raise ValueError(
+            f"unknown 4.01 block <{element_block.tag}>: not a mapped or known non-position block"
+        )
+    return bool_position
 
 
 @type_checker
@@ -229,13 +310,16 @@ def _read_position(element_block: Element) -> Position:
     dict_campos = _leaf_fields(element_block)
     decimal_quantidade = _sum(dict_campos, tuple_fields=cls_map.tuple_quantidade)
     decimal_preco = _optional_decimal(dict_campos, str_field=cls_map.str_preco)
+    str_cnpj = to_cnpj(dict_campos.get(cls_map.str_cnpj or ""))
     fn_valor = _DICT_VALUE_RULES.get(element_block.tag, _summed_value)
     return Position(
         tipo=cls_map.str_tipo,
         bloco=element_block.tag,
-        codigo=_join(dict_campos, tuple_fields=cls_map.tuple_codigo),
+        codigo=str_cnpj
+        if cls_map.tuple_codigo == (cls_map.str_cnpj,)
+        else _join(dict_campos, tuple_fields=cls_map.tuple_codigo),
         isin=to_text(dict_campos.get("isin")),
-        cnpj=to_text(dict_campos.get(cls_map.str_cnpj or "")),
+        cnpj=str_cnpj,
         quantidade=decimal_quantidade,
         preco_unitario=decimal_preco,
         valor=fn_valor(
@@ -295,7 +379,8 @@ def _swap_value(
     decimal_passivo = to_decimal(dict_campos.get("vlmercadopassivo"), str_field="vlmercadopassivo")
     if decimal_ativo is None or decimal_passivo is None:
         return None
-    return decimal_ativo - decimal_passivo
+    with localcontext(CTX_EXACT):
+        return decimal_ativo - decimal_passivo
 
 
 @type_checker
@@ -324,7 +409,8 @@ def _quota_value(
     decimal_quantidade, decimal_preco = tuple_qty_price
     if decimal_quantidade is None or decimal_preco is None:
         return None
-    return decimal_quantidade * decimal_preco
+    with localcontext(CTX_EXACT):
+        return decimal_quantidade * decimal_preco
 
 
 @type_checker
@@ -378,7 +464,8 @@ def _sum(dict_campos: dict[str, str], *, tuple_fields: tuple[str, ...]) -> Decim
         if (decimal_value := to_decimal(dict_campos.get(str_field), str_field=str_field))
         is not None
     ]
-    return sum(list_values, Decimal(0)) if list_values else None
+    with localcontext(CTX_EXACT):
+        return sum(list_values, Decimal(0)) if list_values else None
 
 
 @type_checker
@@ -453,8 +540,8 @@ def _child_leaves(element_child: Element) -> list[tuple[str, str]]:
         The child itself when it is a leaf, else its own leaf children.
     """
     if not len(element_child):
-        return [(element_child.tag, element_child.text or "")]
+        return [(element_child.tag, (element_child.text or "").strip())]
     return [
-        (f"{element_child.tag}/{element_leaf.tag}", element_leaf.text or "")
+        (f"{element_child.tag}/{element_leaf.tag}", (element_leaf.text or "").strip())
         for element_leaf in element_child
     ]

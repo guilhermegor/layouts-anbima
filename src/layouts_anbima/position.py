@@ -39,10 +39,14 @@ class Position(metaclass=TypeChecker):
     preco_unitario : decimal.Decimal or None
         Unit price.
     valor : decimal.Decimal or None
-        Signed value. For futures it is ``vltotalpos`` (exposure); for a swap, the asset
-        leg minus the liability leg.
+        Signed amount the position adds to the portfolio's assets, the same in both layout
+        versions. For a future it is the daily adjustment (4.01 ``vlajuste``, which the
+        manual adds to the header's ``valorativos``), not the notional, which stays in
+        ``campos`` (``vltotalpos``). For a swap it is the asset leg minus the liability leg;
+        for quotas, quantity times unit price.
     lado : str or None
-        ``C`` (long) or ``V`` (short); ``None`` when the layout does not say.
+        ``C`` (long) or ``V`` (short); 4.01 also allows ``D`` (doado, the lender in a
+        securities loan). ``None`` when the layout does not say.
     vencimento : datetime.date or None
         Maturity (or exercise date, for flexible options).
     campos : dict of str to str
@@ -59,7 +63,7 @@ class Position(metaclass=TypeChecker):
     valor: Decimal | None = None
     lado: str | None = None
     vencimento: date | None = None
-    campos: dict[str, str] = field(default_factory=dict)
+    campos: dict[str, str] = field(default_factory=dict, hash=False)
 
     @property
     def is_derivativo(self) -> bool:
