@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Arquivo sintético: CNPJs, nomes e valores são fictícios. -->
+<PosicaoAtivosCarteira xmlns="http://www.anbima.com.br/SchemaPosicaoAtivos" xmlns:doc="urn:iso:std:iso:20022:tech:xsd:semt.003.001.04" xmlns:hdr="urn:iso:std:iso:20022:tech:xsd:head.001.001.01">
+  <hdr:AppHdr>
+    <hdr:Fr><hdr:OrgId><hdr:Nm>ADMINISTRADORA FICTICIA</hdr:Nm></hdr:OrgId></hdr:Fr>
+    <hdr:To><hdr:OrgId><hdr:Nm>GESTORA FICTICIA</hdr:Nm></hdr:OrgId></hdr:To>
+    <hdr:BizMsgIdr>FD11222333000181_20261203</hdr:BizMsgIdr>
+    <hdr:MsgDefIdr>semt.003.001.04</hdr:MsgDefIdr>
+    <hdr:BizSvc>ARQUIVO DE POSICAO 5.00</hdr:BizSvc>
+    <hdr:CreDt>2026-12-04T08:00:00Z</hdr:CreDt>
+  </hdr:AppHdr>
+  <doc:Document>
+    <doc:SctiesBalAcctgRpt>
+      <doc:Pgntn><doc:PgNb>1</doc:PgNb><doc:LastPgInd>false</doc:LastPgInd></doc:Pgntn>
+      <doc:StmtGnlDtls>
+        <doc:StmtDtTm><doc:Dt>2026-12-03</doc:Dt></doc:StmtDtTm>
+      </doc:StmtGnlDtls>
+      <doc:AcctOwnr><doc:PrtryId><doc:Id>11222333000181</doc:Id></doc:PrtryId></doc:AcctOwnr>
+      <doc:BalForAcct>
+        <doc:FinInstrmId>
+          <doc:OthrId><doc:Id>11222333000181</doc:Id><doc:Tp><doc:Prtry>CNPJ</doc:Prtry></doc:Tp></doc:OthrId>
+          <doc:Desc>FUNDO SINTETICO PAGINADO</doc:Desc>
+        </doc:FinInstrmId>
+        <doc:PricDtls>
+          <doc:Tp><doc:Cd>NAVL</doc:Cd></doc:Tp>
+          <doc:Val><doc:Amt Ccy="BRL">10.5</doc:Amt></doc:Val>
+        </doc:PricDtls>
+      </doc:BalForAcct>
+      <doc:SubAcctDtls>
+        <doc:BalForSubAcct>
+          <doc:FinInstrmId>
+            <doc:ISIN>BRAAAAEQ0001</doc:ISIN>
+            <doc:OthrId><doc:Id>AAAA3</doc:Id><doc:Tp><doc:Prtry>TICKER</doc:Prtry></doc:Tp></doc:OthrId>
+            <doc:OthrId><doc:Id>EQUI</doc:Id><doc:Tp><doc:Prtry>TABELA NIVEL 1</doc:Prtry></doc:Tp></doc:OthrId>
+          </doc:FinInstrmId>
+          <doc:AggtBal><doc:ShrtLngInd>LONG</doc:ShrtLngInd><doc:Qty><doc:Qty><doc:Qty><doc:Unit>200</doc:Unit></doc:Qty></doc:Qty></doc:Qty></doc:AggtBal>
+          <doc:PricDtls>
+            <doc:Tp><doc:Cd>OTHR</doc:Cd></doc:Tp>
+            <doc:Val><doc:Amt Ccy="BRL">9.99</doc:Amt></doc:Val>
+          </doc:PricDtls>
+          <doc:PricDtls>
+            <doc:Tp><doc:Cd>MRKT</doc:Cd></doc:Tp>
+            <doc:Val><doc:Amt Ccy="USD">5.25</doc:Amt></doc:Val>
+          </doc:PricDtls>
+          <doc:AcctBaseCcyAmts><doc:HldgVal><doc:Amt Ccy="USD">1050.00</doc:Amt><doc:Sgn>true</doc:Sgn></doc:HldgVal></doc:AcctBaseCcyAmts>
+        </doc:BalForSubAcct>
+      </doc:SubAcctDtls>
+    </doc:SctiesBalAcctgRpt>
+    <doc:SctiesBalAcctgRpt>
+      <doc:Pgntn><doc:PgNb>2</doc:PgNb><doc:LastPgInd>true</doc:LastPgInd></doc:Pgntn>
+      <doc:StmtGnlDtls>
+        <doc:StmtDtTm><doc:Dt>2026-12-03</doc:Dt></doc:StmtDtTm>
+      </doc:StmtGnlDtls>
+      <doc:AcctOwnr><doc:PrtryId><doc:Id>11222333000181</doc:Id></doc:PrtryId></doc:AcctOwnr>
+      <doc:BalForAcct>
+        <doc:FinInstrmId>
+          <doc:OthrId><doc:Id>11222333000181</doc:Id><doc:Tp><doc:Prtry>CNPJ</doc:Prtry></doc:Tp></doc:OthrId>
+          <doc:Desc>FUNDO SINTETICO PAGINADO</doc:Desc>
+        </doc:FinInstrmId>
+      </doc:BalForAcct>
+      <doc:SubAcctDtls>
+        <doc:BalForSubAcct>
+          <doc:FinInstrmId>
+            <doc:ISIN>BRBBBBEQ0002</doc:ISIN>
+            <doc:OthrId><doc:Id>BBBB3</doc:Id><doc:Tp><doc:Prtry>TICKER</doc:Prtry></doc:Tp></doc:OthrId>
+            <doc:OthrId><doc:Id>EQUI</doc:Id><doc:Tp><doc:Prtry>TABELA NIVEL 1</doc:Prtry></doc:Tp></doc:OthrId>
+          </doc:FinInstrmId>
+          <doc:AggtBal><doc:ShrtLngInd>LONG</doc:ShrtLngInd><doc:Qty><doc:Qty><doc:Qty><doc:Unit>100</doc:Unit></doc:Qty></doc:Qty></doc:Qty></doc:AggtBal>
+          <doc:PricDtls>
+            <doc:Tp><doc:Cd>MRKT</doc:Cd></doc:Tp>
+            <doc:Val><doc:Amt Ccy="BRL">3.10</doc:Amt></doc:Val>
+          </doc:PricDtls>
+          <doc:AcctBaseCcyAmts><doc:HldgVal><doc:Amt Ccy="BRL">310.00</doc:Amt><doc:Sgn>true</doc:Sgn></doc:HldgVal></doc:AcctBaseCcyAmts>
+        </doc:BalForSubAcct>
+      </doc:SubAcctDtls>
+      <doc:AcctBaseCcyTtlAmts><doc:TtlHldgsValOfStmt><doc:Amt Ccy="BRL">1360.00</doc:Amt><doc:Sgn>true</doc:Sgn></doc:TtlHldgsValOfStmt></doc:AcctBaseCcyTtlAmts>
+    </doc:SctiesBalAcctgRpt>
+  </doc:Document>
+</PosicaoAtivosCarteira>

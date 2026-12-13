@@ -18,8 +18,9 @@ class Portfolio(metaclass=TypeChecker):
     ----------
     versao : str
         ``4.01`` or ``5.0``.
-    tipo_carteira : str
-        ``fundo`` (fund) or ``carteira`` (managed portfolio).
+    tipo_carteira : str or None
+        ``fundo`` (fund) or ``carteira`` (managed portfolio). A 5.0 file without
+        ``TIPOARQUIVO`` gives ``None``; any other 5.0 value is kept as written.
     cnpj : str or None
         The fund's CNPJ, or the portfolio owner's CNPJ/CPF.
     nome : str or None
@@ -39,7 +40,7 @@ class Portfolio(metaclass=TypeChecker):
     """
 
     versao: str
-    tipo_carteira: str
+    tipo_carteira: str | None
     cnpj: str | None
     nome: str | None
     data_posicao: date

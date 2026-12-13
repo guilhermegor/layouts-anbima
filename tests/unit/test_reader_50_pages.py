@@ -1,0 +1,107 @@
+"""Unit tests for 5.0 pagination, currency, price selection and the missing file type."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from layouts_anbima import read_portfolios
+
+
+PATH_DATA = Path(__file__).resolve().parent / "data"
+BYTES_PAGED = (PATH_DATA / "posicao_50_paginado.xml").read_bytes()
+
+
+def test_read_50_pages_of_one_fund_become_one_portfolio() -> None:
+    """The two pages of one fund and date merge, with the positions in page order."""
+    list_portfolios = read_portfolios(BYTES_PAGED)
+    assert [[p.codigo for p in o.posicoes] for o in list_portfolios] == [["AAAA3", "BBBB3"]]
+
+
+def test_read_50_merged_header_takes_the_first_filled_value() -> None:
+    """The quota value is on page 1 and the net asset value on page 2; both survive."""
+    portfolio = read_portfolios(BYTES_PAGED)[0]
+    assert (portfolio.valor_cota, portfolio.patrimonio_liquido) == (
+        Decimal("10.5"),
+        Decimal("1360.00"),
+    )
+
+
+def test_read_50_pages_out_of_order_are_merged_by_page_number() -> None:
+    """A page 2 written before page 1 still lands after it."""
+    str_xml = BYTES_PAGED.decode()
+    str_start = str_xml.index("    <doc:SctiesBalAcctgRpt>")
+    str_split = str_xml.index("    <doc:SctiesBalAcctgRpt>", str_start + 1)
+    str_end = str_xml.index("  </doc:Document>")
+    str_swapped = (
+        str_xml[:str_start]
+        + str_xml[str_split:str_end]
+        + str_xml[str_start:str_split]
+        + str_xml[str_end:]
+    )
+    assert [p.codigo for p in read_portfolios(str_swapped.encode())[0].posicoes] == [
+        "AAAA3",
+        "BBBB3",
+    ]
+
+
+def test_read_50_missing_last_page_is_refused() -> None:
+    """A fund whose last page never arrived must not look complete."""
+    str_xml = BYTES_PAGED.decode().replace("<doc:LastPgInd>true", "<doc:LastPgInd>false")
+    with pytest.raises(ValueError, match="LastPgInd"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_missing_middle_page_is_refused() -> None:
+    """Pages 1 and 3 without page 2 are refused."""
+    str_xml = BYTES_PAGED.decode().replace("<doc:PgNb>2<", "<doc:PgNb>3<")
+    with pytest.raises(ValueError, match="PgNb"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_non_brl_currency_is_kept_in_campos() -> None:
+    """A USD price and holding value carry their ``Ccy``, a BRL one too."""
+    position = read_portfolios(BYTES_PAGED)[0].posicoes[0]
+    assert (
+        position.campos["PricDtls/Val/Amt@Ccy"],
+        position.campos["AcctBaseCcyAmts/HldgVal/Amt@Ccy"],
+    ) == ("USD", "USD")
+
+
+def test_read_50_position_price_is_chosen_by_type_code() -> None:
+    """The ``MRKT`` price wins over an earlier ``OTHR`` entry."""
+    assert read_portfolios(BYTES_PAGED)[0].posicoes[0].preco_unitario == Decimal("5.25")
+
+
+def test_read_50_position_without_market_price_has_none() -> None:
+    """With no ``MRKT`` entry the price is unknown, not the first entry's."""
+    str_xml = BYTES_PAGED.decode().replace("<doc:Cd>MRKT", "<doc:Cd>OTHR")
+    assert read_portfolios(str_xml.encode())[0].posicoes[0].preco_unitario is None
+
+
+def test_read_50_missing_file_type_is_none() -> None:
+    """No ``TIPOARQUIVO`` leaves ``tipo_carteira`` as ``None`` instead of ``fundo``."""
+    assert read_portfolios(BYTES_PAGED)[0].tipo_carteira is None
+
+
+def _with_file_type(str_value: str) -> str:
+    """Return the paged fixture with a ``TIPOARQUIVO`` id on its header."""
+    str_id = (
+        f"<doc:OthrId><doc:Id>{str_value}</doc:Id><doc:Tp><doc:Prtry>TIPOARQUIVO</doc:Prtry>"
+        "</doc:Tp></doc:OthrId>"
+    )
+    return BYTES_PAGED.decode().replace("<doc:Desc>", str_id + "<doc:Desc>")
+
+
+def test_read_50_carteira_file_type_is_mapped() -> None:
+    """``POSICAOCARTEIRA`` is a ``carteira``."""
+    str_xml = _with_file_type("POSICAOCARTEIRA")
+    assert read_portfolios(str_xml.encode())[0].tipo_carteira == "carteira"
+
+
+def test_read_50_other_file_type_is_kept_as_written() -> None:
+    """Any other ``TIPOARQUIVO`` is kept, not turned into ``fundo``."""
+    str_xml = _with_file_type("POSICAOFUNDO")
+    assert read_portfolios(str_xml.encode())[0].tipo_carteira == "POSICAOFUNDO"
