@@ -30,9 +30,9 @@ ANBIMA, que o pacote não distribui: `sPosicao_401.xsd` para a 4.01 e `SchemaPos
 para a 5.0, baixados da página Serviços Fiduciários da ANBIMA. Sem `lxml`, levanta
 `ImportError`; o parser não resolve entidades nem acessa a rede.
 
-### `read_positions(source: Source) -> pandas.DataFrame`
+### `read_positions(source: Source, *, validate: bool = False, schema_dir=None) -> pandas.DataFrame`
 
-Atalho para `positions_frame(read_portfolios(source))`.
+Atalho para `positions_frame(read_portfolios(source, validate=validate, schema_dir=schema_dir))`.
 
 ### `positions_frame(list_portfolios: Iterable[Portfolio]) -> pandas.DataFrame`
 
