@@ -69,6 +69,11 @@ Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD
 `main()` é o exemplo herdado do template e será removido antes da 1.0.0. Não faz parte da
 API de leitura.
 
+Todo CNPJ (`cnpj` do portfólio e da posição, `cnpj_gestor`, `cnpj_administrador`) sai sem
+máscara, nas duas versões, para que os quadros se juntem por `cnpj`: 14 caracteres, com o CNPJ
+alfanumérico aceito. O titular de uma carteira pode ser pessoa física; até 11 dígitos é lido
+como CPF e fica com 11.
+
 ## Mapeamento da 4.01
 
 | Bloco | `tipo` | `valor` |

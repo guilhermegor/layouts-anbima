@@ -14,7 +14,14 @@ from decimal import Decimal, localcontext
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
 from layouts_anbima._internal.utils.anbima_50 import local_name
-from layouts_anbima._internal.utils.anbima_values import CTX_EXACT, to_date, to_decimal, to_text
+from layouts_anbima._internal.utils.anbima_values import (
+    CTX_EXACT,
+    to_cnpj,
+    to_cnpj_or_cpf,
+    to_date,
+    to_decimal,
+    to_text,
+)
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
@@ -216,13 +223,13 @@ def _read_portfolio(element_portfolio: Element) -> Portfolio:
     return Portfolio(
         versao=STR_VERSION,
         tipo_carteira=element_portfolio.tag,
-        cnpj=to_text(dict_header.get(str_cnpj_key)),
+        cnpj=to_cnpj_or_cpf(dict_header.get(str_cnpj_key)),
         nome=to_text(dict_header.get("nome")),
         data_posicao=dt_posicao,
         patrimonio_liquido=to_decimal(dict_header.get("patliq"), str_field="patliq"),
         valor_cota=to_decimal(dict_header.get("valorcota"), str_field="valorcota"),
-        cnpj_gestor=to_text(dict_header.get("cnpjgestor")),
-        cnpj_administrador=to_text(dict_header.get("cnpjadm")),
+        cnpj_gestor=to_cnpj(dict_header.get("cnpjgestor")),
+        cnpj_administrador=to_cnpj(dict_header.get("cnpjadm")),
         posicoes=tuple(
             _read_position(element_block)
             for element_block in element_portfolio
@@ -301,13 +308,16 @@ def _read_position(element_block: Element) -> Position:
     dict_campos = _leaf_fields(element_block)
     decimal_quantidade = _sum(dict_campos, tuple_fields=cls_map.tuple_quantidade)
     decimal_preco = _optional_decimal(dict_campos, str_field=cls_map.str_preco)
+    str_cnpj = to_cnpj(dict_campos.get(cls_map.str_cnpj or ""))
     fn_valor = _DICT_VALUE_RULES.get(element_block.tag, _summed_value)
     return Position(
         tipo=cls_map.str_tipo,
         bloco=element_block.tag,
-        codigo=_join(dict_campos, tuple_fields=cls_map.tuple_codigo),
+        codigo=str_cnpj
+        if cls_map.tuple_codigo == (cls_map.str_cnpj,)
+        else _join(dict_campos, tuple_fields=cls_map.tuple_codigo),
         isin=to_text(dict_campos.get("isin")),
-        cnpj=to_text(dict_campos.get(cls_map.str_cnpj or "")),
+        cnpj=str_cnpj,
         quantidade=decimal_quantidade,
         preco_unitario=decimal_preco,
         valor=fn_valor(

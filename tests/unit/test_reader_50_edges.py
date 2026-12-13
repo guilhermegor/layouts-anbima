@@ -73,3 +73,16 @@ def test_read_entity_expansion_is_refused() -> None:
     bytes_xml = b'<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>'
     with pytest.raises(ValueError, match="[Ee]ntit"):
         read_portfolios(bytes_xml)
+
+
+def test_read_50_masked_position_cnpj_is_unmasked() -> None:
+    """A masked CNPJ id reads as bare digits, for the field and the quota code."""
+    bytes_xml = PATH_50.read_bytes().replace(b">55666777000145<", b">55.666.777/0001-45<", 1)
+    cls_position = read_portfolios(bytes_xml)[0].posicoes[0]
+    assert (cls_position.cnpj, cls_position.codigo) == ("55666777000145", "55666777000145")
+
+
+def test_read_50_masked_portfolio_cnpj_is_unmasked() -> None:
+    """A masked fund CNPJ reads as bare digits."""
+    bytes_xml = PATH_50.read_bytes().replace(b">11222333000181<", b">11.222.333/0001-81<", 1)
+    assert read_portfolios(bytes_xml)[0].cnpj == "11222333000181"

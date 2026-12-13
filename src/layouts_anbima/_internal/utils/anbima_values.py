@@ -6,11 +6,13 @@ from datetime import date, datetime
 from decimal import ROUND_DOWN, Context, Decimal
 import re
 
+from layouts_anbima._internal.utils.br_identifiers import unmask_cnpj, unmask_cpf
 from layouts_anbima._internal.utils.typing import type_checker
 
 
 RE_FINITE_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d{1,3})?")
 CTX_EXACT = Context(prec=80, rounding=ROUND_DOWN)
+INT_LEN_CPF = 11
 INT_LEN_COMPACT_DATE = len("YYYYMMDD")
 
 
@@ -29,6 +31,47 @@ def to_text(str_raw: str | None) -> str | None:
         The stripped text; ``None`` for a missing or blank value.
     """
     return (str_raw or "").strip() or None
+
+
+@type_checker
+def to_cnpj(str_raw: str | None) -> str | None:
+    """Return a CNPJ without its mask; ``None`` when missing or blank.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+
+    Returns
+    -------
+    str or None
+        The bare CNPJ (14 characters, alphanumeric-aware), or ``None``.
+    """
+    str_clean = to_text(str_raw)
+    return None if str_clean is None else unmask_cnpj(str_clean)
+
+
+@type_checker
+def to_cnpj_or_cpf(str_raw: str | None) -> str | None:
+    """Return a CNPJ or CPF without its mask; ``None`` when missing or blank.
+
+    A portfolio holder may be a person, so up to 11 digits is read as a CPF and kept at 11.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+
+    Returns
+    -------
+    str or None
+        The bare CPF (11 digits) or CNPJ (14 characters), or ``None``.
+    """
+    str_clean = to_text(str_raw)
+    if str_clean is None:
+        return None
+    str_digits = "".join(str_char for str_char in str_clean if str_char.isalnum())
+    return unmask_cpf(str_clean) if len(str_digits) <= INT_LEN_CPF else unmask_cnpj(str_clean)
 
 
 @type_checker

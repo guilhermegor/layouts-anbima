@@ -17,7 +17,13 @@ from collections import Counter
 from decimal import Decimal
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
-from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
+from layouts_anbima._internal.utils.anbima_values import (
+    to_cnpj,
+    to_cnpj_or_cpf,
+    to_date,
+    to_decimal,
+    to_text,
+)
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
@@ -251,8 +257,9 @@ def _read_report(element_report: Element) -> Portfolio:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
-    str_cnpj = _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ) or _text(
-        element_report, str_path="AcctOwnr/PrtryId/Id"
+    str_cnpj = to_cnpj_or_cpf(
+        _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ)
+        or _text(element_report, str_path="AcctOwnr/PrtryId/Id")
     )
     return Portfolio(
         versao=STR_VERSION,
@@ -297,20 +304,24 @@ def _nav(element_header: Element | None) -> Decimal | None:
 
 
 @type_checker
-def _code_priority(str_bloco: str) -> tuple[str, ...]:
-    """Return the id types that code a position of this level-1 type, best first.
+def _position_code(dict_ids: dict[str, str], *, str_bloco: str) -> str | None:
+    """Return the trading code of a position.
 
     Parameters
     ----------
+    dict_ids : dict[str, str]
+        ``OthrId`` values by type.
     str_bloco : str
         ANBIMA level-1 code.
 
     Returns
     -------
-    tuple of str
-        ``TUPLE_CODE_PRIORITY``; quotas put ``CNPJ`` first, as 4.01 codes them by ``cnpjfundo``.
+    str or None
+        The first id by priority; for a quota with a CNPJ, that CNPJ without its mask.
     """
-    return ("CNPJ", *TUPLE_CODE_PRIORITY) if str_bloco == "SHAR" else TUPLE_CODE_PRIORITY
+    if str_bloco == "SHAR" and "CNPJ" in dict_ids:
+        return to_cnpj(dict_ids["CNPJ"])
+    return _first_id(dict_ids, tuple_keys=TUPLE_CODE_PRIORITY)
 
 
 @type_checker
@@ -338,9 +349,9 @@ def _read_position(element_balance: Element) -> Position:
     return Position(
         tipo=str_bloco,
         bloco=str_bloco,
-        codigo=_first_id(dict_ids, tuple_keys=_code_priority(str_bloco)),
+        codigo=_position_code(dict_ids, str_bloco=str_bloco),
         isin=_text(element_balance, str_path="FinInstrmId/ISIN"),
-        cnpj=dict_ids.get("CNPJ"),
+        cnpj=to_cnpj(dict_ids.get("CNPJ")),
         quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty"),
         preco_unitario=to_decimal(
             _text(element_balance, str_path="PricDtls/Val/Amt"), str_field="PricDtls"

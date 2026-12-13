@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
 
-from layouts_anbima import Position, read_portfolios
+from layouts_anbima import Portfolio, Position, read_portfolios
 from layouts_anbima._internal.utils.anbima_401 import DICT_BLOCKS
 
 
@@ -179,3 +180,37 @@ def test_read_401_sum_is_exact_whatever_the_caller_context() -> None:
         cls_context.prec = 6
         cls_gov = {p.bloco: p for p in read_portfolios(bytes_xml)[0].posicoes}["titpublico"]
     assert cls_gov.quantidade == Decimal("12345678901234567890123456790.123456789")
+
+
+@pytest.mark.parametrize(
+    ("bytes_old", "bytes_new", "fn_get"),
+    [
+        (b">11222333000181<", b">11.222.333/0001-81<", lambda cls_f: cls_f.cnpj),
+        (b">33444555000163<", b">33.444.555/0001-63<", lambda cls_f: cls_f.cnpj_gestor),
+        (b">22333444000172<", b">22.333.444/0001-72<", lambda cls_f: cls_f.cnpj_administrador),
+        (b">55666777000145<", b">55.666.777/0001-45<", lambda cls_f: cls_f.posicoes[1].cnpj),
+        (b">55666777000145<", b">55.666.777/0001-45<", lambda cls_f: cls_f.posicoes[1].codigo),
+    ],
+)
+def test_read_401_masked_cnpj_is_unmasked(
+    *, bytes_old: bytes, bytes_new: bytes, fn_get: Callable[[Portfolio], str | None]
+) -> None:
+    """Every 4.01 CNPJ field reads as bare digits.
+
+    Parameters
+    ----------
+    bytes_old : bytes
+        Unmasked text in the fixture.
+    bytes_new : bytes
+        Masked replacement.
+    fn_get : Callable
+        Reads the field under test from the fund.
+    """
+    cls_fund = read_portfolios(PATH_FUND.read_bytes().replace(bytes_old, bytes_new, 1))[0]
+    assert fn_get(cls_fund) == bytes_old.decode().strip("<>")
+
+
+def test_read_401_masked_cpf_holder_keeps_eleven_digits() -> None:
+    """A person holding a ``carteira`` is a CPF, not zero-padded to a CNPJ."""
+    bytes_xml = PATH_FUND.read_bytes().replace(b">12345678909<", b">123.456.789-09<", 1)
+    assert read_portfolios(bytes_xml)[1].cnpj == "12345678909"
