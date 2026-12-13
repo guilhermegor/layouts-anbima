@@ -54,14 +54,15 @@ TUPLE_REPORT_CHILDREN = (
     "Pgntn",
     "StmtGnlDtls",
     "AcctOwnr",
-    "SfkpgAcct",
     "AcctSvcr",
+    "SfkpgAcct",
+    "IntrmyInf",
     "BalForAcct",
     "SubAcctDtls",
     "AcctBaseCcyTtlAmts",
-    "SplmtryData",
+    "AltrnRptgCcyTtlAmts",
 )
-TUPLE_SUB_ACCOUNT_CHILDREN = ("SfkpgAcct", "ActvtyInd", "BalForSubAcct", "SplmtryData")
+TUPLE_SUB_ACCOUNT_CHILDREN = ("AcctOwnr", "SfkpgAcct", "ActvtyInd", "BalForSubAcct")
 DICT_SIDES = {"LONG": "C", "SHRT": "V"}
 DICT_SIDES_INVERSE = {str_side: str_code for str_code, str_side in DICT_SIDES.items()}
 DICT_NAMESPACES = {
