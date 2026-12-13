@@ -43,3 +43,33 @@ def test_read_50_huge_exponent_is_a_value_error() -> None:
 def test_positions_and_portfolios_are_hashable() -> None:
     """Frozen models hash, so they can sit in sets and dict keys."""
     assert len({hash(cls_portfolio) for cls_portfolio in read_portfolios(PATH_50)}) == 1
+
+
+def test_read_50_negated_amount_is_exact_beyond_28_digits() -> None:
+    """Negating a long amount does not round it to the default 28 digits."""
+    bytes_xml = PATH_50.read_bytes().replace(
+        b'<doc:Amt Ccy="BRL">201.00</doc:Amt><doc:Sgn>true',
+        b'<doc:Amt Ccy="BRL">12345678901234567890123456789.123</doc:Amt><doc:Sgn>false',
+        1,
+    )
+    assert read_portfolios(bytes_xml)[0].posicoes[0].valor == Decimal(
+        "-12345678901234567890123456789.123"
+    )
+
+
+def test_read_50_quota_code_is_the_cnpj_even_with_a_ticker() -> None:
+    """A listed fund's ticker does not replace the CNPJ as the quota code."""
+    bytes_xml = PATH_50.read_bytes().replace(
+        b"<doc:OthrId><doc:Id>SHAR</doc:Id>",
+        b"<doc:OthrId><doc:Id>XPTO11</doc:Id><doc:Tp><doc:Prtry>TICKER</doc:Prtry></doc:Tp></doc:OthrId>"
+        b"<doc:OthrId><doc:Id>SHAR</doc:Id>",
+        1,
+    )
+    assert read_portfolios(bytes_xml)[0].posicoes[0].codigo == "55666777000145"
+
+
+def test_read_entity_expansion_is_refused() -> None:
+    """An XML entity declaration is rejected by the parser, not expanded."""
+    bytes_xml = b'<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>'
+    with pytest.raises(ValueError, match="[Ee]ntit"):
+        read_portfolios(bytes_xml)

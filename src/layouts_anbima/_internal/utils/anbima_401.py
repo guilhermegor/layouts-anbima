@@ -14,7 +14,7 @@ from decimal import Decimal, localcontext
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
 from layouts_anbima._internal.utils.anbima_50 import local_name
-from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
+from layouts_anbima._internal.utils.anbima_values import CTX_EXACT, to_date, to_decimal, to_text
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
@@ -31,7 +31,6 @@ TUPLE_NON_POSITION_TAGS = (
     "corretagem",
     "partplanprev",
 )
-INT_QUOTA_VALUE_PRECISION = 80
 
 
 @dataclass(frozen=True)
@@ -368,7 +367,8 @@ def _swap_value(
     decimal_passivo = to_decimal(dict_campos.get("vlmercadopassivo"), str_field="vlmercadopassivo")
     if decimal_ativo is None or decimal_passivo is None:
         return None
-    return decimal_ativo - decimal_passivo
+    with localcontext(CTX_EXACT):
+        return decimal_ativo - decimal_passivo
 
 
 @type_checker
@@ -397,8 +397,7 @@ def _quota_value(
     decimal_quantidade, decimal_preco = tuple_qty_price
     if decimal_quantidade is None or decimal_preco is None:
         return None
-    with localcontext() as cls_context:
-        cls_context.prec = INT_QUOTA_VALUE_PRECISION
+    with localcontext(CTX_EXACT):
         return decimal_quantidade * decimal_preco
 
 
@@ -453,7 +452,8 @@ def _sum(dict_campos: dict[str, str], *, tuple_fields: tuple[str, ...]) -> Decim
         if (decimal_value := to_decimal(dict_campos.get(str_field), str_field=str_field))
         is not None
     ]
-    return sum(list_values, Decimal(0)) if list_values else None
+    with localcontext(CTX_EXACT):
+        return sum(list_values, Decimal(0)) if list_values else None
 
 
 @type_checker
@@ -528,8 +528,8 @@ def _child_leaves(element_child: Element) -> list[tuple[str, str]]:
         The child itself when it is a leaf, else its own leaf children.
     """
     if not len(element_child):
-        return [(element_child.tag, element_child.text or "")]
+        return [(element_child.tag, (element_child.text or "").strip())]
     return [
-        (f"{element_child.tag}/{element_leaf.tag}", element_leaf.text or "")
+        (f"{element_child.tag}/{element_leaf.tag}", (element_leaf.text or "").strip())
         for element_leaf in element_child
     ]

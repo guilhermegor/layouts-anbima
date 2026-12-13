@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
@@ -168,3 +168,14 @@ def test_read_401_unexpected_root_child_is_rejected() -> None:
     )
     with pytest.raises(ValueError, match="extra"):
         read_portfolios(bytes_xml)
+
+
+def test_read_401_sum_is_exact_whatever_the_caller_context() -> None:
+    """Available plus pledged quantity is not rounded, even under a 6-digit caller context."""
+    bytes_xml = PATH_FUND.read_bytes().replace(
+        b"<qtdisponivel>30.000000000", b"<qtdisponivel>12345678901234567890123456789.123456789"
+    )
+    with localcontext() as cls_context:
+        cls_context.prec = 6
+        cls_gov = {p.bloco: p for p in read_portfolios(bytes_xml)[0].posicoes}["titpublico"]
+    assert cls_gov.quantidade == Decimal("12345678901234567890123456790.123456789")

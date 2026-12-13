@@ -221,7 +221,7 @@ def _signed_amount(element_parent: Element, *, str_path: str) -> Decimal | None:
         _text(element_parent, str_path=f"{str_path}/Amt"), str_field=str_path
     )
     bool_negative = _text(element_parent, str_path=f"{str_path}/Sgn") in TUPLE_FALSE_BOOLEANS
-    return -decimal_amount if bool_negative and decimal_amount is not None else decimal_amount
+    return decimal_amount.copy_negate() if bool_negative and decimal_amount else decimal_amount
 
 
 @type_checker
@@ -297,8 +297,8 @@ def _nav(element_header: Element | None) -> Decimal | None:
 
 
 @type_checker
-def _quota_keys(str_bloco: str) -> tuple[str, ...]:
-    """Return the id types that code a position of this level-1 type, after the priority list.
+def _code_priority(str_bloco: str) -> tuple[str, ...]:
+    """Return the id types that code a position of this level-1 type, best first.
 
     Parameters
     ----------
@@ -308,9 +308,9 @@ def _quota_keys(str_bloco: str) -> tuple[str, ...]:
     Returns
     -------
     tuple of str
-        ``("CNPJ",)`` for quotas, whose code is the invested fund's CNPJ as in 4.01; else empty.
+        ``TUPLE_CODE_PRIORITY``; quotas put ``CNPJ`` first, as 4.01 codes them by ``cnpjfundo``.
     """
-    return ("CNPJ",) if str_bloco == "SHAR" else ()
+    return ("CNPJ", *TUPLE_CODE_PRIORITY) if str_bloco == "SHAR" else TUPLE_CODE_PRIORITY
 
 
 @type_checker
@@ -338,7 +338,7 @@ def _read_position(element_balance: Element) -> Position:
     return Position(
         tipo=str_bloco,
         bloco=str_bloco,
-        codigo=_first_id(dict_ids, tuple_keys=(*TUPLE_CODE_PRIORITY, *_quota_keys(str_bloco))),
+        codigo=_first_id(dict_ids, tuple_keys=_code_priority(str_bloco)),
         isin=_text(element_balance, str_path="FinInstrmId/ISIN"),
         cnpj=dict_ids.get("CNPJ"),
         quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty"),
