@@ -643,8 +643,8 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
 
     The raw fields win; a normalised value only fills a field ``campos`` does not carry, through
     the same ``BlockMap`` the reader uses. The first field of a split quantity or value
-    (available, pledged) takes the whole amount, and a multi-field code (``ativo`` + ``serie``)
-    is not split back: only ``campos`` writes it.
+    (available, pledged) takes the whole amount less the other fields ``campos`` carries, and a
+    multi-field code (``ativo`` + ``serie``) is not split back: only ``campos`` writes it.
 
     Parameters
     ----------
@@ -658,9 +658,8 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
     """
     dict_derived = _text_fields(_derived_fields(cls_position, cls_map=_block_map(cls_position)))
     dict_derived = {
-        str_field: str_text
+        str_field: _split_remainder(cls_position, str_field=str_field, str_text=str_text)
         for str_field, str_text in dict_derived.items()
-        if not _is_split_taken(cls_position, str_field=str_field)
     }
     return {
         **cls_position.campos,
@@ -673,8 +672,8 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
 
 
 @type_checker
-def _is_split_taken(cls_position: Position, *, str_field: str) -> bool:
-    """Tell whether a derived amount would double-count a split already in ``campos``.
+def _split_remainder(cls_position: Position, *, str_field: str, str_text: str) -> str:
+    """Return the amount left for the first field of a split once ``campos`` took its share.
 
     Parameters
     ----------
@@ -682,18 +681,25 @@ def _is_split_taken(cls_position: Position, *, str_field: str) -> bool:
         The position.
     str_field : str
         A derived field name.
+    str_text : str
+        Its text, the whole amount when it is a quantity or value.
 
     Returns
     -------
-    bool
-        ``True`` when ``str_field`` is the first field of a split quantity or value and another
-        field of that split is in ``campos``.
+    str
+        ``str_text`` less the other split fields already in ``campos``; ``str_text`` itself for
+        any other field or when ``campos`` holds none of them.
     """
     cls_map = _block_map(cls_position)
-    tuple_split = (
-        cls_map.tuple_quantidade if str_field == _first(cls_map.tuple_quantidade) else ()
-    ) + (cls_map.tuple_valor if str_field == _first(cls_map.tuple_valor) else ())
-    return any(str_other in cls_position.campos for str_other in tuple_split)
+    tuple_split = {
+        _first(cls_map.tuple_quantidade): cls_map.tuple_quantidade[1:],
+        _first(cls_map.tuple_valor): cls_map.tuple_valor[1:],
+    }.get(str_field, ())
+    decimal_taken = _sum(cls_position.campos, tuple_fields=tuple_split)
+    if decimal_taken is None:
+        return str_text
+    with localcontext(CTX_EXACT):
+        return _format_decimal(Decimal(str_text) - decimal_taken)
 
 
 @type_checker

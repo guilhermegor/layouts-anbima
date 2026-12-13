@@ -172,15 +172,15 @@ def test_write_401_rejects_an_unknown_portfolio_kind() -> None:
         write_401(_portfolio(str_tipo="other"))
 
 
-def test_write_401_does_not_double_count_a_partly_split_quantity() -> None:
-    """A quantity already split in ``campos`` is not written again into the first field."""
+def test_write_401_writes_the_rest_of_a_partly_split_quantity() -> None:
+    """A quantity already split in ``campos`` gets the remainder in the first field."""
     cls_position = Position(
         tipo="GOVE",
         bloco="titpublico",
         quantidade=Decimal("30"),
         campos={"qtgarantia": "5"},
     )
-    assert "<qtdisponivel>" not in _xml_of(cls_position)
+    assert "<qtdisponivel>25</qtdisponivel>" in _xml_of(cls_position)
 
 
 def test_write_401_rejects_a_non_finite_decimal() -> None:
