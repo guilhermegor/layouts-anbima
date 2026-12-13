@@ -159,3 +159,12 @@ def test_read_401_quota_value_is_exact_beyond_28_digits() -> None:
     )
     cls_quota = {p.bloco: p for p in read_portfolios(bytes_xml)[0].posicoes}["cotas"]
     assert cls_quota.valor == Decimal("1219326311262155082069958736.06873952663907942")
+
+
+def test_read_401_unexpected_root_child_is_rejected() -> None:
+    """A root child that is neither ``fundo`` nor ``carteira`` raises instead of vanishing."""
+    bytes_xml = PATH_FUND.read_bytes().replace(
+        b"</arquivoposicao_4_01>", b"<extra/></arquivoposicao_4_01>"
+    )
+    with pytest.raises(ValueError, match="extra"):
+        read_portfolios(bytes_xml)

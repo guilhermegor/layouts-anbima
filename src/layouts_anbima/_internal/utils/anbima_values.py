@@ -9,7 +9,7 @@ import re
 from layouts_anbima._internal.utils.typing import type_checker
 
 
-RE_FINITE_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+RE_FINITE_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d{1,3})?")
 INT_LEN_COMPACT_DATE = len("YYYYMMDD")
 
 

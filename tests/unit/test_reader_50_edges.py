@@ -1,0 +1,40 @@
+"""Unit tests for 5.0 sign handling and number-exponent limits."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from layouts_anbima import read_portfolios
+
+
+PATH_50 = Path(__file__).resolve().parent / "data" / "posicao_50_fundo.xml"
+
+
+@pytest.mark.parametrize("str_sign", ["false", "0"])
+def test_read_50_false_sign_negates_the_amount(str_sign: str) -> None:
+    """``Sgn`` is an ``xs:boolean``: both ``false`` and ``0`` make the amount negative.
+
+    Parameters
+    ----------
+    str_sign : str
+        Spelling of the false boolean.
+    """
+    bytes_xml = PATH_50.read_bytes().replace(
+        b"<doc:Sgn>true</doc:Sgn>", f"<doc:Sgn>{str_sign}</doc:Sgn>".encode(), 1
+    )
+    assert read_portfolios(bytes_xml)[0].posicoes[0].valor == Decimal("-201.00")
+
+
+def test_read_50_true_sign_keeps_the_amount() -> None:
+    """``Sgn`` ``true`` leaves the amount positive."""
+    assert read_portfolios(PATH_50)[0].posicoes[0].valor == Decimal("201.00")
+
+
+def test_read_50_huge_exponent_is_a_value_error() -> None:
+    """An exponent that would overflow later arithmetic is rejected at the field."""
+    bytes_xml = PATH_50.read_bytes().replace(b">201.00<", b">1e999999999<", 1)
+    with pytest.raises(ValueError, match="HldgVal"):
+        read_portfolios(bytes_xml)

@@ -20,7 +20,9 @@ carteira administrada do arquivo. A versão é detectada pela raiz do XML.
   `GalgoAssBalStmt`), então os elementos são procurados pelo nome local.
 
 Levanta `ValueError` quando o XML não é nenhum dos dois layouts, ou quando um campo traz um
-número ou uma data inválidos (a mensagem cita o campo).
+número ou uma data inválidos (a mensagem cita o campo), ou quando a 4.01 traz um bloco que não
+conhece. Um XML malformado levanta `xml.etree.ElementTree.ParseError`; um caminho inexistente,
+`FileNotFoundError`.
 
 ### `read_positions(source: Source) -> pandas.DataFrame`
 

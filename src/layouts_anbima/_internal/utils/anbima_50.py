@@ -28,6 +28,7 @@ STR_VERSION = "5.0"
 STR_LEVEL_1_TABLE = "TABELA NIVEL 1"
 TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTRATO BTC")
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
+TUPLE_FALSE_BOOLEANS = ("false", "0")
 DICT_SIDES = {"LONG": "C", "SHRT": "V"}
 
 
@@ -202,7 +203,7 @@ def _first_id(dict_ids: dict[str, str], *, tuple_keys: tuple[str, ...]) -> str |
 
 @type_checker
 def _signed_amount(element_parent: Element, *, str_path: str) -> Decimal | None:
-    """Return ``<path>/Amt``, negated when ``<path>/Sgn`` is ``false``.
+    """Return ``<path>/Amt``, negated when ``<path>/Sgn`` is ``false`` or ``0``.
 
     Parameters
     ----------
@@ -219,7 +220,7 @@ def _signed_amount(element_parent: Element, *, str_path: str) -> Decimal | None:
     decimal_amount = to_decimal(
         _text(element_parent, str_path=f"{str_path}/Amt"), str_field=str_path
     )
-    bool_negative = _text(element_parent, str_path=f"{str_path}/Sgn") == "false"
+    bool_negative = _text(element_parent, str_path=f"{str_path}/Sgn") in TUPLE_FALSE_BOOLEANS
     return -decimal_amount if bool_negative and decimal_amount is not None else decimal_amount
 
 

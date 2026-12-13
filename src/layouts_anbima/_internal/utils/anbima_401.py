@@ -155,15 +155,44 @@ def read_401(element_root: Element) -> list[Portfolio]:
     Raises
     ------
     ValueError
-        When a portfolio holds a block that is neither a position nor a known non-position one.
+        When the root holds anything but ``fundo``/``carteira``, or a portfolio holds a block
+        that is neither a position nor a known non-position one.
+    """
+    _strip_namespaces(element_root)
+    _require_portfolios_only(element_root)
+    return [_read_portfolio(element_portfolio) for element_portfolio in element_root]
+
+
+@type_checker
+def _strip_namespaces(element_root: Element) -> None:
+    """Rename every element of the tree to its local name, in place.
+
+    Parameters
+    ----------
+    element_root : xml.etree.ElementTree.Element
+        The ``arquivoposicao_4_01`` root, parsed by this package for this call.
     """
     for element_node in element_root.iter():
         element_node.tag = local_name(element_node.tag)
-    return [
-        _read_portfolio(element_portfolio)
-        for element_portfolio in element_root
-        if element_portfolio.tag in TUPLE_PORTFOLIO_TAGS
-    ]
+
+
+@type_checker
+def _require_portfolios_only(element_root: Element) -> None:
+    """Require every root child to be a ``fundo`` or ``carteira``.
+
+    Parameters
+    ----------
+    element_root : xml.etree.ElementTree.Element
+        The root, with local-name tags.
+
+    Raises
+    ------
+    ValueError
+        When a root child is neither ``fundo`` nor ``carteira``.
+    """
+    list_stray = [el.tag for el in element_root if el.tag not in TUPLE_PORTFOLIO_TAGS]
+    if list_stray:
+        raise ValueError(f"unexpected <{list_stray[0]}> under <{STR_ROOT_TAG}>")
 
 
 @type_checker
