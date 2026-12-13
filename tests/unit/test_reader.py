@@ -420,3 +420,14 @@ def test_read_positions_validates_when_asked(tmp_path: Path) -> None:
     pytest.importorskip("lxml")
     with pytest.raises(ValueError, match="sPosicao_401.xsd"):
         read_positions(PATH_401, validate=True, schema_dir=tmp_path)
+
+
+def test_read_portfolios_validate_wraps_an_lxml_parse_error(tmp_path: Path) -> None:
+    """A document lxml cannot parse, though defusedxml accepted it, raises ValueError."""
+    pytest.importorskip("lxml")
+    (tmp_path / "sPosicao_401.xsd").write_text(_XSD_401)
+    bytes_deep = (
+        b"<arquivoposicao_4_01>" + b"<x>" * 300 + b"</x>" * 300 + b"</arquivoposicao_4_01>"
+    )
+    with pytest.raises(ValueError, match="cannot load the document"):
+        read_portfolios(bytes_deep, validate=True, schema_dir=tmp_path)
