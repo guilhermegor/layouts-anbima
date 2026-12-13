@@ -21,7 +21,14 @@ from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses
 )
 
 from layouts_anbima._internal.utils.anbima_50 import local_name
-from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
+from layouts_anbima._internal.utils.anbima_values import (
+    CTX_EXACT,
+    to_cnpj,
+    to_date,
+    to_decimal,
+    to_holder_id,
+    to_text,
+)
 from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
@@ -38,7 +45,6 @@ TUPLE_NON_POSITION_TAGS = (
     "corretagem",
     "partplanprev",
 )
-INT_QUOTA_VALUE_PRECISION = 80
 
 
 @dataclass(frozen=True)
@@ -224,13 +230,15 @@ def _read_portfolio(element_portfolio: Element) -> Portfolio:
     return Portfolio(
         versao=STR_VERSION,
         tipo_carteira=element_portfolio.tag,
-        cnpj=to_text(dict_header.get(str_cnpj_key)),
+        cnpj=to_holder_id(
+            dict_header.get(str_cnpj_key), bool_person=element_portfolio.tag == "carteira"
+        ),
         nome=to_text(dict_header.get("nome")),
         data_posicao=dt_posicao,
         patrimonio_liquido=to_decimal(dict_header.get("patliq"), str_field="patliq"),
         valor_cota=to_decimal(dict_header.get("valorcota"), str_field="valorcota"),
-        cnpj_gestor=to_text(dict_header.get("cnpjgestor")),
-        cnpj_administrador=to_text(dict_header.get("cnpjadm")),
+        cnpj_gestor=to_cnpj(dict_header.get("cnpjgestor")),
+        cnpj_administrador=to_cnpj(dict_header.get("cnpjadm")),
         posicoes=tuple(
             _read_position(element_block)
             for element_block in element_portfolio
@@ -309,13 +317,16 @@ def _read_position(element_block: Element) -> Position:
     dict_campos = _leaf_fields(element_block)
     decimal_quantidade = _sum(dict_campos, tuple_fields=cls_map.tuple_quantidade)
     decimal_preco = _optional_decimal(dict_campos, str_field=cls_map.str_preco)
+    str_cnpj = to_cnpj(dict_campos.get(cls_map.str_cnpj or ""))
     fn_valor = _DICT_VALUE_RULES.get(element_block.tag, _summed_value)
     return Position(
         tipo=cls_map.str_tipo,
         bloco=element_block.tag,
-        codigo=_join(dict_campos, tuple_fields=cls_map.tuple_codigo),
+        codigo=str_cnpj
+        if cls_map.tuple_codigo == (cls_map.str_cnpj,)
+        else _join(dict_campos, tuple_fields=cls_map.tuple_codigo),
         isin=to_text(dict_campos.get("isin")),
-        cnpj=to_text(dict_campos.get(cls_map.str_cnpj or "")),
+        cnpj=str_cnpj,
         quantidade=decimal_quantidade,
         preco_unitario=decimal_preco,
         valor=fn_valor(
@@ -375,7 +386,8 @@ def _swap_value(
     decimal_passivo = to_decimal(dict_campos.get("vlmercadopassivo"), str_field="vlmercadopassivo")
     if decimal_ativo is None or decimal_passivo is None:
         return None
-    return decimal_ativo - decimal_passivo
+    with localcontext(CTX_EXACT):
+        return decimal_ativo - decimal_passivo
 
 
 @type_checker
@@ -404,8 +416,7 @@ def _quota_value(
     decimal_quantidade, decimal_preco = tuple_qty_price
     if decimal_quantidade is None or decimal_preco is None:
         return None
-    with localcontext() as cls_context:
-        cls_context.prec = INT_QUOTA_VALUE_PRECISION
+    with localcontext(CTX_EXACT):
         return decimal_quantidade * decimal_preco
 
 
@@ -460,7 +471,8 @@ def _sum(dict_campos: dict[str, str], *, tuple_fields: tuple[str, ...]) -> Decim
         if (decimal_value := to_decimal(dict_campos.get(str_field), str_field=str_field))
         is not None
     ]
-    return sum(list_values, Decimal(0)) if list_values else None
+    with localcontext(CTX_EXACT):
+        return sum(list_values, Decimal(0)) if list_values else None
 
 
 @type_checker
@@ -535,9 +547,9 @@ def _child_leaves(element_child: Element) -> list[tuple[str, str]]:
         The child itself when it is a leaf, else its own leaf children.
     """
     if not len(element_child):
-        return [(element_child.tag, element_child.text or "")]
+        return [(element_child.tag, (element_child.text or "").strip())]
     return [
-        (f"{element_child.tag}/{element_leaf.tag}", element_leaf.text or "")
+        (f"{element_child.tag}/{element_leaf.tag}", (element_leaf.text or "").strip())
         for element_leaf in element_child
     ]
 

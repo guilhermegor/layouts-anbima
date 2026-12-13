@@ -192,7 +192,11 @@ def test_update_failures_are_logged_and_the_run_still_exits_0(
     )
     monkeypatch.setattr(cls_module, "_call", mock_call)
     monkeypatch.setattr(cls_module, "_roster_commands", lambda: ["x"])
-    assert (cls_module.main(), mock_call.call_count) == (0, 8)
+    try:
+        tuple_result = (cls_module.main(), mock_call.call_count)
+    finally:
+        exc_err.close()
+    assert tuple_result == (0, 8)
 
 
 def test_empty_exclude_variable_uses_the_default(monkeypatch: pytest.MonkeyPatch) -> None:

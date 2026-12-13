@@ -74,13 +74,19 @@ Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, 
 ### `Position`
 
 Uma posição normalizada entre as versões: `tipo` (código ANBIMA de nível 1), `bloco` (origem
-no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, `lado` (`C` ou
-`V`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
+no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, `lado` (`C`, `V` ou,
+na 4.01, `D`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
 diz se o `tipo` está em `TUPLE_DERIVATIVE_TYPES`.
 
 ### `TUPLE_DERIVATIVE_TYPES`
 
 Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD`.
+
+Todo CNPJ (`cnpj` do portfólio e da posição, `cnpj_gestor`, `cnpj_administrador`) sai sem
+máscara, nas duas versões, para que os quadros de posições se juntem por `cnpj` e `cnpj_carteira`: 14 caracteres, com o CNPJ
+alfanumérico aceito. O titular de uma `carteira` pode ser pessoa física: até 11 dígitos é lido
+como CPF e fica com 11. O CNPJ de um fundo nunca é lido como CPF. Uma soma ou diferença que
+não cabe em 80 dígitos levanta `decimal.Inexact` em vez de arredondar.
 
 ---
 

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_DOWN, Context, Decimal, Inexact, InvalidOperation, Overflow
 import re
 
+from layouts_anbima._internal.utils.br_identifiers import unmask_cnpj, unmask_cpf
 from layouts_anbima._internal.utils.typing import type_checker
 
 
 RE_FINITE_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d{1,3})?")
+CTX_EXACT = Context(prec=80, rounding=ROUND_DOWN, traps=[Inexact, InvalidOperation, Overflow])
+INT_LEN_CPF = 11
 INT_LEN_COMPACT_DATE = len("YYYYMMDD")
 
 
@@ -28,6 +31,51 @@ def to_text(str_raw: str | None) -> str | None:
         The stripped text; ``None`` for a missing or blank value.
     """
     return (str_raw or "").strip() or None
+
+
+@type_checker
+def to_cnpj(str_raw: str | None) -> str | None:
+    """Return a CNPJ without its mask; ``None`` when missing or blank.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+
+    Returns
+    -------
+    str or None
+        The bare CNPJ (14 characters, alphanumeric-aware), or ``None``.
+    """
+    str_clean = to_text(str_raw)
+    return None if str_clean is None else unmask_cnpj(str_clean)
+
+
+@type_checker
+def to_holder_id(str_raw: str | None, *, bool_person: bool) -> str | None:
+    """Return a portfolio holder's CNPJ or CPF without its mask; ``None`` when missing.
+
+    Only a managed portfolio can belong to a person, so a fund's id is always a CNPJ: a CNPJ
+    that lost its leading zeros is padded back, never read as a CPF.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+    bool_person : bool
+        Whether the holder may be a person (``carteira``); up to 11 digits is then a CPF.
+
+    Returns
+    -------
+    str or None
+        The bare CPF (11 digits) or CNPJ (14 characters), or ``None``.
+    """
+    str_clean = to_text(str_raw)
+    if str_clean is None:
+        return None
+    str_digits = "".join(str_char for str_char in str_clean if str_char.isalnum())
+    bool_cpf = bool_person and len(str_digits) <= INT_LEN_CPF
+    return unmask_cpf(str_clean) if bool_cpf else unmask_cnpj(str_clean)
 
 
 @type_checker
@@ -133,6 +181,26 @@ def _parse_date(str_clean: str, *, str_field: str) -> date:
     """
     bool_compact = len(str_clean) == INT_LEN_COMPACT_DATE and str_clean.isdigit()
     try:
-        return datetime.strptime(str_clean[:10], "%Y%m%d" if bool_compact else "%Y-%m-%d").date()
+        return datetime.strptime(
+            _date_head(str_clean), "%Y%m%d" if bool_compact else "%Y-%m-%d"
+        ).date()
     except ValueError as exc:
         raise ValueError(f"field {str_field!r}: invalid date {str_clean!r}") from exc
+
+
+@type_checker
+def _date_head(str_clean: str) -> str:
+    """Return the date part of an ISO date or date-time, or the text itself if it has junk.
+
+    Parameters
+    ----------
+    str_clean : str
+        Stripped, non-blank text.
+
+    Returns
+    -------
+    str
+        The first 10 characters when the text is exactly 10 long or continues with a ``T`` or
+        a space (a time part); otherwise the whole text, so parsing rejects the trailing junk.
+    """
+    return str_clean[:10] if str_clean[10:11] in {"", "T", " "} else str_clean

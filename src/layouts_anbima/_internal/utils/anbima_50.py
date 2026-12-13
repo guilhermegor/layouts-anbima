@@ -17,7 +17,13 @@ from collections import Counter
 from decimal import Decimal
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
-from layouts_anbima._internal.utils.anbima_values import to_date, to_decimal, to_text
+from layouts_anbima._internal.utils.anbima_values import (
+    to_cnpj,
+    to_date,
+    to_decimal,
+    to_holder_id,
+    to_text,
+)
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
@@ -221,7 +227,7 @@ def _signed_amount(element_parent: Element, *, str_path: str) -> Decimal | None:
         _text(element_parent, str_path=f"{str_path}/Amt"), str_field=str_path
     )
     bool_negative = _text(element_parent, str_path=f"{str_path}/Sgn") in TUPLE_FALSE_BOOLEANS
-    return -decimal_amount if bool_negative and decimal_amount is not None else decimal_amount
+    return decimal_amount.copy_negate() if bool_negative and decimal_amount else decimal_amount
 
 
 @type_checker
@@ -251,12 +257,15 @@ def _read_report(element_report: Element) -> Portfolio:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
-    str_cnpj = _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ) or _text(
-        element_report, str_path="AcctOwnr/PrtryId/Id"
+    str_tipo = "carteira" if dict_ids.get("TIPOARQUIVO") == "POSICAOCARTEIRA" else "fundo"
+    str_cnpj = to_holder_id(
+        _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ)
+        or _text(element_report, str_path="AcctOwnr/PrtryId/Id"),
+        bool_person=str_tipo == "carteira",
     )
     return Portfolio(
         versao=STR_VERSION,
-        tipo_carteira="carteira" if dict_ids.get("TIPOARQUIVO") == "POSICAOCARTEIRA" else "fundo",
+        tipo_carteira=str_tipo,
         cnpj=str_cnpj,
         nome=_text(element_header, str_path="FinInstrmId/Desc"),
         data_posicao=dt_posicao,
@@ -297,6 +306,27 @@ def _nav(element_header: Element | None) -> Decimal | None:
 
 
 @type_checker
+def _position_code(dict_ids: dict[str, str], *, str_bloco: str) -> str | None:
+    """Return the trading code of a position.
+
+    Parameters
+    ----------
+    dict_ids : dict[str, str]
+        ``OthrId`` values by type.
+    str_bloco : str
+        ANBIMA level-1 code.
+
+    Returns
+    -------
+    str or None
+        The first id by priority; for a quota with a CNPJ, that CNPJ without its mask.
+    """
+    if str_bloco == "SHAR" and "CNPJ" in dict_ids:
+        return to_cnpj(dict_ids["CNPJ"])
+    return _first_id(dict_ids, tuple_keys=TUPLE_CODE_PRIORITY)
+
+
+@type_checker
 def _read_position(element_balance: Element) -> Position:
     """Read one ``BalForSubAcct``.
 
@@ -321,9 +351,9 @@ def _read_position(element_balance: Element) -> Position:
     return Position(
         tipo=str_bloco,
         bloco=str_bloco,
-        codigo=_first_id(dict_ids, tuple_keys=TUPLE_CODE_PRIORITY),
+        codigo=_position_code(dict_ids, str_bloco=str_bloco),
         isin=_text(element_balance, str_path="FinInstrmId/ISIN"),
-        cnpj=dict_ids.get("CNPJ"),
+        cnpj=to_cnpj(dict_ids.get("CNPJ")),
         quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty"),
         preco_unitario=to_decimal(
             _text(element_balance, str_path="PricDtls/Val/Amt"), str_field="PricDtls"
