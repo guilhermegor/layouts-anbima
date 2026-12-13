@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from pathlib import Path
+import re
 
 import pytest
 
@@ -101,7 +102,27 @@ def test_read_50_carteira_file_type_is_mapped() -> None:
     assert read_portfolios(str_xml.encode())[0].tipo_carteira == "carteira"
 
 
-def test_read_50_other_file_type_is_kept_as_written() -> None:
-    """Any other ``TIPOARQUIVO`` is kept, not turned into ``fundo``."""
+def test_read_50_fundo_file_type_is_mapped() -> None:
+    """``POSICAOFUNDO`` is a ``fundo``, as in 4.01."""
     str_xml = _with_file_type("POSICAOFUNDO")
-    assert read_portfolios(str_xml.encode())[0].tipo_carteira == "POSICAOFUNDO"
+    assert read_portfolios(str_xml.encode())[0].tipo_carteira == "fundo"
+
+
+def test_read_50_unknown_file_type_is_kept_as_written() -> None:
+    """An unknown ``TIPOARQUIVO`` is kept, not turned into ``fundo``."""
+    str_xml = _with_file_type("OUTRO")
+    assert read_portfolios(str_xml.encode())[0].tipo_carteira == "OUTRO"
+
+
+def test_read_50_single_statement_without_pagination_is_one_page() -> None:
+    """A file with no ``Pgntn`` at all reads as one complete page."""
+    str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
+    str_xml = re.sub(r"<doc:Pgntn>.*?</doc:Pgntn>", "", str_xml)
+    assert len(read_portfolios(str_xml.encode())[0].posicoes) == 2
+
+
+def test_read_50_single_page_without_last_flag_is_accepted() -> None:
+    """One page whose ``LastPgInd`` is absent is still complete."""
+    str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
+    str_xml = str_xml.replace("<doc:LastPgInd>true</doc:LastPgInd>", "")
+    assert len(read_portfolios(str_xml.encode())[0].posicoes) == 2

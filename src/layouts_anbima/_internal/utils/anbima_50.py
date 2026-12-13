@@ -42,6 +42,7 @@ STR_POSITION_PRICE_TYPE = "MRKT"
 TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTRATO BTC")
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
 TUPLE_FALSE_BOOLEANS = ("false", "0")
+DICT_FILE_TYPES = {"POSICAOCARTEIRA": "carteira", "POSICAOFUNDO": "fundo"}
 DICT_SIDES = {"LONG": "C", "SHRT": "V"}
 
 
@@ -276,10 +277,10 @@ def _check_last(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> None:
     Raises
     ------
     ValueError
-        When the last page is not flagged, or an earlier one is.
+        When a multi-page set does not flag its last page only; a single page needs no flag.
     """
     list_last = [tuple_item[0][1] for tuple_item in list_pages]
-    if list_last != [False] * (len(list_last) - 1) + [True]:
+    if len(list_last) > 1 and list_last != [False] * (len(list_last) - 1) + [True]:
         raise ValueError(f"Pgntn/LastPgInd of pages 1..{len(list_last)} is {list_last}")
 
 
@@ -499,7 +500,7 @@ def _read_report(element_report: Element) -> Portfolio:
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
     str_arquivo = dict_ids.get("TIPOARQUIVO")
-    str_tipo = "carteira" if str_arquivo == "POSICAOCARTEIRA" else str_arquivo
+    str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
     str_cnpj = to_holder_id(
         _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ)
         or _text(element_report, str_path="AcctOwnr/PrtryId/Id"),
