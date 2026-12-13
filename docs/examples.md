@@ -70,3 +70,17 @@ Path("saida_401.xml").write_bytes(write_401(cls_fundo))
 
 O arquivo traz uma carteira por vez. Uma posição lida de um arquivo 5.0 não tem bloco 4.01 e
 faz `write_401` levantar `ValueError`.
+
+## Receita: escrever uma carteira como arquivo 5.0
+
+```python
+from pathlib import Path
+
+from layouts_anbima import read_portfolios, write_50
+
+(cls_fundo,) = read_portfolios("FD11222333000181_20261203.xml")
+Path("saida_50.xml").write_bytes(write_50(cls_fundo))
+```
+
+Funciona com uma carteira lida de qualquer versão: uma posição lida de um arquivo 4.01 é escrita
+pelos campos normalizados (`tipo`, `codigo`, `valor`, `lado`...), e o `Sgn` vem do sinal de `valor`.

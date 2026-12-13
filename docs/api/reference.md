@@ -74,6 +74,29 @@ mesma `Portfolio`. Uma posição montada só com campos normalizados volta com `
 um `codigo` de vários campos (`ativo` + `serie`) só é escrito pelo `campos`. O cabeçalho escrito traz só
 os campos que o modelo guarda (nome do administrador, custodiante etc. não voltam).
 
+### `write_50(cls_portfolio: Portfolio) -> bytes`
+
+Escreve uma carteira como arquivo de posição ANBIMA 5.0: um extrato ISO 20022
+`semt.003.001.04` dentro do cabeçalho `head.001.001.01`, com namespaces e cabeçalho preenchidos
+pela carteira (`cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` e saem só quando existem).
+Cada posição vira um `BalForSubAcct`. Devolve o documento XML em UTF-8.
+
+- `lado` vira `ShrtLngInd` pelo inverso de `DICT_SIDES` (`C` é `LONG`, `V` é `SHRT`); `D` (só na
+  4.01) levanta `ValueError`.
+- `valor` é escrito em `HldgVal/Amt` pelo valor absoluto, e `Sgn` é `false` quando `valor` é
+  negativo. O sinal vem de `valor`, nunca de `lado`.
+- A prioridade de identificação (`TUPLE_CODE_PRIORITY`) é a mesma constante que a leitura usa; um
+  `codigo` sem id correspondente em `campos` sai sob o primeiro tipo dela (`TICKER`).
+- Os `Position.campos` de uma posição lida de um arquivo 5.0 são escritos como estão e prevalecem
+  (exceto `valor` e `lado`, que sempre mandam); os campos normalizados preenchem só o que
+  `campos` não traz. Uma posição vinda da 4.01 é escrita só pelos campos normalizados.
+- Uma folha repetida em `campos` (`caminho#2`) volta como folha repetida sob o mesmo pai; a
+  estrutura original de grupos repetidos não é reconstruída, e o arquivo ainda não é garantido
+  válido pelo XSD (#7).
+
+Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolios` devolve a mesma
+`Portfolio`. `cnpj_administrador` e `cnpj_gestor` não voltam (a leitura não os preenche).
+
 ---
 
 ## Modelo

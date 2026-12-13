@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from xml.etree.ElementTree import tostring  # noqa: S405 -- serialising only; parsing is defusedxml
 
+from layouts_anbima._internal.utils.anbima_50 import build_50_root
 from layouts_anbima._internal.utils.anbima_401 import build_401_root
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio
@@ -41,3 +42,39 @@ def write_401(cls_portfolio: Portfolio) -> bytes:
     >>> bytes_xml = write_401(cls_fundo)  # doctest: +SKIP
     """
     return tostring(build_401_root(cls_portfolio), encoding="UTF-8", xml_declaration=True)
+
+
+@type_checker
+def write_50(cls_portfolio: Portfolio) -> bytes:
+    """Write a portfolio as an ANBIMA position file 5.0 (ISO 20022 ``semt.003.001.04``).
+
+    The statement is wrapped in the ``head.001.001.01`` business application header, filled from
+    the portfolio, with one ``BalForSubAcct`` per position. ``lado`` becomes ``ShrtLngInd``
+    (``C`` is ``LONG``, ``V`` is ``SHRT``) and ``valor`` is written as its absolute value in
+    ``HldgVal/Amt``, with ``Sgn`` ``false`` when ``valor`` is negative. The raw
+    ``Position.campos`` of a position read from a 5.0 file are written as they are, and the
+    normalised fields fill what ``campos`` lacks. A position from a 4.01 file is written from
+    its normalised fields alone.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio to write.
+
+    Returns
+    -------
+    bytes
+        The UTF-8 XML document, holding that one portfolio.
+
+    Raises
+    ------
+    ValueError
+        When a position's ``lado`` is ``D`` (4.01 only), or a ``Decimal`` is not finite.
+
+    Examples
+    --------
+    >>> from layouts_anbima import read_portfolios, write_50
+    >>> (cls_fundo,) = read_portfolios("FD12345678000199_20261203.xml")  # doctest: +SKIP
+    >>> bytes_xml = write_50(cls_fundo)  # doctest: +SKIP
+    """
+    return tostring(build_50_root(cls_portfolio), encoding="UTF-8", xml_declaration=True)
