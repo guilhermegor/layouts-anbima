@@ -6,4 +6,4 @@
 - [x] `read_portfolios`, `read_positions`, `positions_frame`; `Source` accepts `str | Path | bytes | io.BufferedIOBase`
 - [x] Synthetic fixtures only under `tests/unit/data`
 - [x] Docs: API reference, examples, usage
-- [ ] Remove the `main()` template placeholder (#9, needs gate-integrity sign-off)
+- [x] Remove the `main()` template placeholder (#9)
