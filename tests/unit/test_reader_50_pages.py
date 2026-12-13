@@ -66,7 +66,7 @@ def test_read_50_non_brl_currency_is_kept_in_campos() -> None:
     """A USD price and holding value carry their ``Ccy``, a BRL one too."""
     position = read_portfolios(BYTES_PAGED)[0].posicoes[0]
     assert (
-        position.campos["PricDtls/Val/Amt@Ccy"],
+        position.campos["PricDtls[MRKT]/Val/Amt@Ccy"],
         position.campos["AcctBaseCcyAmts/HldgVal/Amt@Ccy"],
     ) == ("USD", "USD")
 
@@ -114,15 +114,53 @@ def test_read_50_unknown_file_type_is_kept_as_written() -> None:
     assert read_portfolios(str_xml.encode())[0].tipo_carteira == "OUTRO"
 
 
+def _strip(str_xml: str, *, str_pattern: str) -> str:  # complexity-ok: fixture guard
+    """Remove a pattern from the XML, failing when it was not there to remove."""
+    str_out, int_removed = re.subn(str_pattern, "", str_xml)
+    if not int_removed:
+        pytest.fail(f"fixture has nothing matching {str_pattern}")
+    return str_out
+
+
 def test_read_50_single_statement_without_pagination_is_one_page() -> None:
     """A file with no ``Pgntn`` at all reads as one complete page."""
     str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
-    str_xml = re.sub(r"<doc:Pgntn>.*?</doc:Pgntn>", "", str_xml)
+    str_xml = _strip(str_xml, str_pattern=r"<doc:Pgntn>.*?</doc:Pgntn>")
     assert len(read_portfolios(str_xml.encode())[0].posicoes) == 2
 
 
 def test_read_50_single_page_without_last_flag_is_accepted() -> None:
     """One page whose ``LastPgInd`` is absent is still complete."""
     str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
-    str_xml = str_xml.replace("<doc:LastPgInd>true</doc:LastPgInd>", "")
+    str_xml = _strip(str_xml, str_pattern="<doc:LastPgInd>true</doc:LastPgInd>")
     assert len(read_portfolios(str_xml.encode())[0].posicoes) == 2
+
+
+def test_read_50_lone_page_flagged_not_last_is_refused() -> None:
+    """A fund whose only page says more follow is truncated, not complete."""
+    str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
+    str_xml = str_xml.replace("<doc:LastPgInd>true", "<doc:LastPgInd>false")
+    with pytest.raises(ValueError, match="LastPgInd"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_two_complete_single_pages_of_one_cnpj_stay_apart() -> None:
+    """Two 1-of-1 statements with the same CNPJ and date are two portfolios, not a page clash."""
+    str_xml = (PATH_DATA / "posicao_50_fundo.xml").read_text(encoding="utf-8")
+    str_report = str_xml[
+        str_xml.index("<doc:SctiesBalAcctgRpt>") : str_xml.index("</doc:SctiesBalAcctgRpt>")
+        + len("</doc:SctiesBalAcctgRpt>")
+    ]
+    str_twice = str_xml.replace(str_report, str_report + str_report)
+    assert len(read_portfolios(str_twice.encode())) == 2
+
+
+def test_read_50_file_type_on_a_later_page_is_used() -> None:
+    """``TIPOARQUIVO`` only on page 2 still types the merged portfolio."""
+    str_id = (
+        "<doc:OthrId><doc:Id>POSICAOFUNDO</doc:Id><doc:Tp><doc:Prtry>TIPOARQUIVO</doc:Prtry>"
+        "</doc:Tp></doc:OthrId>"
+    )
+    str_xml = BYTES_PAGED.decode().replace("<doc:Desc>", str_id + "<doc:Desc>", 2)
+    str_xml = str_xml.replace(str_id, "", 1)
+    assert read_portfolios(str_xml.encode())[0].tipo_carteira == "fundo"

@@ -129,7 +129,7 @@ def _reports(element_root: Element) -> list[Element]:
 
 
 @type_checker
-def _read_items(element_root: Element) -> list[tuple[object, tuple[int, bool], Portfolio]]:
+def _read_items(element_root: Element) -> list[tuple[object, tuple[int, bool | None], Portfolio]]:
     """Read every statement with its page and the key that groups the pages of one fund.
 
     Parameters
@@ -151,7 +151,7 @@ def _read_items(element_root: Element) -> list[tuple[object, tuple[int, bool], P
 @type_checker
 def _read_item(
     element_report: Element, *, int_index: int
-) -> tuple[object, tuple[int, bool], Portfolio]:
+) -> tuple[object, tuple[int, bool | None], Portfolio]:
     """Read one statement; an unpaginated one is a single, complete page.
 
     Parameters
@@ -164,14 +164,14 @@ def _read_item(
     Returns
     -------
     tuple
-        ``(group key, (PgNb, LastPgInd), portfolio)``. Only a paginated statement with a CNPJ
-        is grouped (by CNPJ and date); any other is alone in its group.
+        ``(group key, (PgNb, LastPgInd), portfolio)``. Only a statement in a multi-page set
+        with a CNPJ is grouped (by CNPJ and date); any other is alone in its group.
     """
     tuple_page = _page(element_report)
     portfolio = _read_report(element_report)
     obj_key = (
         (portfolio.cnpj, portfolio.data_posicao)
-        if tuple_page is not None and portfolio.cnpj is not None
+        if tuple_page not in {None, (1, True)} and portfolio.cnpj is not None
         else int_index
     )
     return obj_key, tuple_page or (1, True), portfolio
@@ -179,8 +179,8 @@ def _read_item(
 
 @type_checker
 def _group_pages(
-    list_items: list[tuple[object, tuple[int, bool], Portfolio]],
-) -> dict[object, list[tuple[tuple[int, bool], Portfolio]]]:
+    list_items: list[tuple[object, tuple[int, bool | None], Portfolio]],
+) -> dict[object, list[tuple[tuple[int, bool | None], Portfolio]]]:
     """Group ``(page, portfolio)`` pairs by their key, keeping the first appearance order.
 
     Parameters
@@ -193,14 +193,14 @@ def _group_pages(
     dict
         Pages by group key.
     """
-    dict_groups: dict[object, list[tuple[tuple[int, bool], Portfolio]]] = {}
+    dict_groups: dict[object, list[tuple[tuple[int, bool | None], Portfolio]]] = {}
     for obj_key, tuple_page, portfolio in list_items:
         dict_groups.setdefault(obj_key, []).append((tuple_page, portfolio))
     return dict_groups
 
 
 @type_checker
-def _page(element_report: Element) -> tuple[int, bool] | None:
+def _page(element_report: Element) -> tuple[int, bool | None] | None:
     """Return ``(PgNb, LastPgInd)`` of a statement, or ``None`` when it is not paginated.
 
     Parameters
@@ -211,17 +211,17 @@ def _page(element_report: Element) -> tuple[int, bool] | None:
     Returns
     -------
     tuple of (int, bool) or None
-        Page number and last-page flag; a missing ``LastPgInd`` counts as not last.
+        Page number and last-page flag; ``None`` when ``LastPgInd`` is absent.
     """
     str_number = _text(element_report, str_path="Pgntn/PgNb")
     if str_number is None:
         return None
     str_last = _text(element_report, str_path="Pgntn/LastPgInd")
-    return int(str_number), str_last in {"true", "1"}
+    return int(str_number), None if str_last is None else str_last in {"true", "1"}
 
 
 @type_checker
-def _merge_pages(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> Portfolio:
+def _merge_pages(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> Portfolio:
     """Merge the pages of one fund into a single portfolio.
 
     Parameters
@@ -243,11 +243,11 @@ def _merge_pages(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> Portfo
     list_sorted = sorted(list_pages, key=lambda tuple_item: tuple_item[0][0])
     _check_numbers(list_sorted)
     _check_last(list_sorted)
-    return _combine(list(zip(*list_sorted, strict=True))[1])
+    return _combine(tuple(portfolio for _, portfolio in list_sorted))
 
 
 @type_checker
-def _check_numbers(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> None:
+def _check_numbers(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> None:
     """Require the page numbers to be 1..n.
 
     Parameters
@@ -266,7 +266,26 @@ def _check_numbers(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> None
 
 
 @type_checker
-def _check_last(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> None:
+def _is_last(bool_flag: bool | None, *, int_pages: int) -> bool:
+    """Return whether a page is flagged last; an absent flag counts only for a lone page.
+
+    Parameters
+    ----------
+    bool_flag : bool or None
+        ``LastPgInd`` of the page.
+    int_pages : int
+        How many pages the fund has.
+
+    Returns
+    -------
+    bool
+        The flag, or ``int_pages == 1`` when it is absent.
+    """
+    return int_pages == 1 if bool_flag is None else bool_flag
+
+
+@type_checker
+def _check_last(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> None:
     """Require ``LastPgInd`` on the final page only.
 
     Parameters
@@ -277,10 +296,13 @@ def _check_last(list_pages: list[tuple[tuple[int, bool], Portfolio]]) -> None:
     Raises
     ------
     ValueError
-        When a multi-page set does not flag its last page only; a single page needs no flag.
+        When the last page is not flagged, or an earlier one is; a lone page with no flag counts
+        as last, one flagged ``false`` does not.
     """
-    list_last = [tuple_item[0][1] for tuple_item in list_pages]
-    if len(list_last) > 1 and list_last != [False] * (len(list_last) - 1) + [True]:
+    list_last = [
+        _is_last(tuple_item[0][1], int_pages=len(list_pages)) for tuple_item in list_pages
+    ]
+    if list_last != [False] * (len(list_last) - 1) + [True]:
         raise ValueError(f"Pgntn/LastPgInd of pages 1..{len(list_last)} is {list_last}")
 
 
@@ -300,6 +322,7 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
     """
     return replace(
         tuple_portfolios[0],
+        tipo_carteira=_first_filled(tuple_portfolios, fn_get=attrgetter("tipo_carteira")),
         nome=_first_filled(tuple_portfolios, fn_get=attrgetter("nome")),
         patrimonio_liquido=_first_filled(
             tuple_portfolios, fn_get=attrgetter("patrimonio_liquido")
@@ -607,6 +630,30 @@ def _read_position(element_balance: Element) -> Position:
 
 
 @type_checker
+def _market_element(element_balance: Element) -> Element | None:
+    """Return the position's ``PricDtls`` entry with ``Tp/Cd`` ``MRKT``.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element or None
+        The entry; ``None`` when there is none, never another type's.
+    """
+    return next(
+        (
+            element_price
+            for element_price in element_balance.findall("./{*}PricDtls")
+            if _text(element_price, str_path="Tp/Cd") == STR_POSITION_PRICE_TYPE
+        ),
+        None,
+    )
+
+
+@type_checker
 def _market_price(element_balance: Element) -> str | None:
     """Return the amount of the position's ``MRKT`` ``PricDtls`` entry.
 
@@ -618,16 +665,9 @@ def _market_price(element_balance: Element) -> str | None:
     Returns
     -------
     str or None
-        The amount text; ``None`` when no entry has ``Tp/Cd`` ``MRKT``, never another type's.
+        The amount text, or ``None``.
     """
-    return next(
-        (
-            _text(element_price, str_path="Val/Amt")
-            for element_price in element_balance.findall("./{*}PricDtls")
-            if _text(element_price, str_path="Tp/Cd") == STR_POSITION_PRICE_TYPE
-        ),
-        None,
-    )
+    return _text(_market_element(element_balance), str_path="Val/Amt")
 
 
 @type_checker
@@ -642,17 +682,12 @@ def _currencies(element_balance: Element) -> dict[str, str]:
     Returns
     -------
     dict[str, str]
-        ``<path>@Ccy`` keys, for ``campos``.
+        ``PricDtls[MRKT]/Val/Amt@Ccy`` and ``AcctBaseCcyAmts/HldgVal/Amt@Ccy``, for ``campos``.
     """
-    list_prices = [
-        element_price
-        for element_price in element_balance.findall("./{*}PricDtls")
-        if _text(element_price, str_path="Tp/Cd") == STR_POSITION_PRICE_TYPE
-    ]
     list_pairs = [
         (
-            "PricDtls/Val/Amt@Ccy",
-            _find(list_prices[0] if list_prices else None, str_path="Val/Amt"),
+            "PricDtls[MRKT]/Val/Amt@Ccy",
+            _find(_market_element(element_balance), str_path="Val/Amt"),
         ),
         (
             "AcctBaseCcyAmts/HldgVal/Amt@Ccy",
