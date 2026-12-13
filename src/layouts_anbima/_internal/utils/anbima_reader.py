@@ -128,8 +128,8 @@ def validate_xml(bytes_xml: bytes, *, path_schema: Path) -> None:
     """Validate a document against an XSD, with ``lxml`` and no entity or network access.
 
     Call this only after :func:`load_root` accepted the same bytes: ``defusedxml`` has already
-    rejected DTDs and entity declarations, and the parser here resolves neither entities nor
-    network locations as a second guard.
+    rejected entity declarations. It still accepts a bare DTD, so the parser here is the guard
+    for that case: it loads no DTD and resolves neither entities nor network locations.
 
     Parameters
     ----------
