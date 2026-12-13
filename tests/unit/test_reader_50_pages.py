@@ -319,3 +319,11 @@ def test_read_50_level_1_warning_names_the_position() -> None:
     """The warning carries the ISIN or id, so each position is told apart."""
     with pytest.warns(UserWarning, match=r"position \S+ has no TABELA NIVEL 1"):
         read_portfolios(_without_level_1())
+
+
+def test_read_50_intermediary_info_is_an_allowed_child() -> None:
+    """``IntrmyInf`` is in ``semt.003.001.04``, so it is not refused as unknown."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>", "<doc:IntrmyInf/></doc:SctiesBalAcctgRpt>", 1
+    )
+    assert len(read_portfolios(str_xml.encode())) == 1
