@@ -85,7 +85,7 @@ jobs:
           ' > pyproject.toml
 
           echo "No groups to exclude, installing all dependencies"
-          poetry install --no-interaction --no-root
+          poetry install --no-interaction --no-root --extras xsd
 
           mv pyproject.original.toml pyproject.toml
           poetry env activate
