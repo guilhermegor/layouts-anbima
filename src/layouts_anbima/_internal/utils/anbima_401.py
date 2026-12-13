@@ -657,14 +657,10 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
         Fields by 4.01 tag (``parent/child`` for a nested one).
     """
     dict_derived = _text_fields(_derived_fields(cls_position, cls_map=_block_map(cls_position)))
-    dict_derived = {
-        str_field: _split_remainder(cls_position, str_field=str_field, str_text=str_text)
-        for str_field, str_text in dict_derived.items()
-    }
     return {
         **cls_position.campos,
         **{
-            str_field: str_text
+            str_field: _split_remainder(cls_position, str_field=str_field, str_text=str_text)
             for str_field, str_text in dict_derived.items()
             if str_field not in cls_position.campos
         },
@@ -689,6 +685,11 @@ def _split_remainder(cls_position: Position, *, str_field: str, str_text: str) -
     str
         ``str_text`` less the other split fields already in ``campos``; ``str_text`` itself for
         any other field or when ``campos`` holds none of them.
+
+    Raises
+    ------
+    ValueError
+        When the other split fields already exceed the amount.
     """
     cls_map = _block_map(cls_position)
     tuple_split = {
@@ -698,8 +699,39 @@ def _split_remainder(cls_position: Position, *, str_field: str, str_text: str) -
     decimal_taken = _sum(cls_position.campos, tuple_fields=tuple_split)
     if decimal_taken is None:
         return str_text
+    return _checked_rest(str_field, str_text=str_text, decimal_taken=decimal_taken)
+
+
+@type_checker
+def _checked_rest(str_field: str, *, str_text: str, decimal_taken: Decimal) -> str:
+    """Return the amount less what the other split fields took.
+
+    Parameters
+    ----------
+    str_field : str
+        The split's first field, named in the error.
+    str_text : str
+        The whole amount.
+    decimal_taken : decimal.Decimal
+        The share of the other fields.
+
+    Returns
+    -------
+    str
+        The remainder in positional notation.
+
+    Raises
+    ------
+    ValueError
+        When the remainder is negative.
+    """
     with localcontext(CTX_EXACT):
-        return _format_decimal(Decimal(str_text) - decimal_taken)
+        decimal_rest = Decimal(str_text) - decimal_taken
+    if decimal_rest < 0:
+        raise ValueError(
+            f"{str_field}: the other split fields ({decimal_taken}) exceed {str_text}"
+        )
+    return _format_decimal(decimal_rest)
 
 
 @type_checker

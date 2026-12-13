@@ -183,6 +183,18 @@ def test_write_401_writes_the_rest_of_a_partly_split_quantity() -> None:
     assert "<qtdisponivel>25</qtdisponivel>" in _xml_of(cls_position)
 
 
+def test_write_401_rejects_a_split_larger_than_the_amount() -> None:
+    """Other split fields above the total are refused instead of written as a negative."""
+    cls_position = Position(
+        tipo="GOVE",
+        bloco="titpublico",
+        quantidade=Decimal("30"),
+        campos={"qtgarantia": "50"},
+    )
+    with pytest.raises(ValueError, match="exceed"):
+        _xml_of(cls_position)
+
+
 def test_write_401_rejects_a_non_finite_decimal() -> None:
     """``NaN`` is refused instead of written."""
     cls_position = Position(tipo="GOVE", bloco="titpublico", valor=Decimal("NaN"))
