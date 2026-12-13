@@ -6,6 +6,7 @@ from layouts_anbima.main import main
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import TUPLE_DERIVATIVE_TYPES, Position
 from layouts_anbima.reader import Source, positions_frame, read_portfolios, read_positions
+from layouts_anbima.writer import write_401
 
 
 try:
@@ -24,4 +25,5 @@ __all__ = [
     "read_positions",
     "Source",
     "TUPLE_DERIVATIVE_TYPES",
+    "write_401",
 ]

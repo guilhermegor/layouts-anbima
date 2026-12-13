@@ -1,4 +1,4 @@
-"""Read the ANBIMA position file 4.01 (``arquivoposicao_4_01``) into the shared model.
+"""Read and write the ANBIMA position file 4.01 (``arquivoposicao_4_01``).
 
 Blocks with no ANBIMA level-1 code of their own (``participacoes``, ``fidc``) map to ``OTHR``.
 
@@ -9,9 +9,16 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosi
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, localcontext
-from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
+from functools import reduce
+from typing import cast
+from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
+    Element,
+    SubElement,
+)
 
 from layouts_anbima._internal.utils.anbima_50 import local_name
 from layouts_anbima._internal.utils.anbima_values import (
@@ -545,3 +552,379 @@ def _child_leaves(element_child: Element) -> list[tuple[str, str]]:
         (f"{element_child.tag}/{element_leaf.tag}", (element_leaf.text or "").strip())
         for element_leaf in element_child
     ]
+
+
+@type_checker
+def build_401_root(cls_portfolio: Portfolio) -> Element:
+    """Build the ``arquivoposicao_4_01`` tree of one portfolio.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio to write.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element
+        The document root, holding one ``fundo`` or ``carteira``.
+
+    Raises
+    ------
+    ValueError
+        When ``tipo_carteira`` is not ``fundo``/``carteira`` or a position's ``bloco`` has no
+        4.01 block.
+    """
+    element_root = Element(STR_ROOT_TAG)
+    element_portfolio = SubElement(element_root, _portfolio_tag(cls_portfolio))
+    _fill(SubElement(element_portfolio, "header"), dict_fields=_header_fields_of(cls_portfolio))
+    for cls_position in cls_portfolio.posicoes:
+        dict_fields = _position_fields(cls_position)
+        _fill(SubElement(element_portfolio, cls_position.bloco), dict_fields=dict_fields)
+    return element_root
+
+
+@type_checker
+def _portfolio_tag(cls_portfolio: Portfolio) -> str:
+    """Return the element name of a portfolio.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio.
+
+    Returns
+    -------
+    str
+        ``fundo`` or ``carteira``.
+
+    Raises
+    ------
+    ValueError
+        When ``tipo_carteira`` is neither.
+    """
+    if cls_portfolio.tipo_carteira not in TUPLE_PORTFOLIO_TAGS:
+        raise ValueError(
+            f"tipo_carteira {cls_portfolio.tipo_carteira!r} is not one of {TUPLE_PORTFOLIO_TAGS}"
+        )
+    return cls_portfolio.tipo_carteira
+
+
+@type_checker
+def _header_fields_of(cls_portfolio: Portfolio) -> dict[str, str]:
+    """Return the header fields the model carries, by 4.01 tag.
+
+    Parameters
+    ----------
+    cls_portfolio : Portfolio
+        The portfolio.
+
+    Returns
+    -------
+    dict[str, str]
+        Filled header fields; only funds carry the quota value and the administrator.
+    """
+    is_fund = cls_portfolio.tipo_carteira == "fundo"
+    return _text_fields(
+        {
+            "cnpj" if is_fund else "cnpjcpf": cls_portfolio.cnpj,
+            "nome": cls_portfolio.nome,
+            "dtposicao": cls_portfolio.data_posicao,
+            "patliq": cls_portfolio.patrimonio_liquido,
+            "cnpjgestor": cls_portfolio.cnpj_gestor,
+            "cnpjadm": cls_portfolio.cnpj_administrador if is_fund else None,
+            "valorcota": cls_portfolio.valor_cota if is_fund else None,
+        }
+    )
+
+
+@type_checker
+def _position_fields(cls_position: Position) -> dict[str, str]:
+    """Return a position's fields: the raw ``campos``, completed from the normalised values.
+
+    The raw fields win; a normalised value only fills a field ``campos`` does not carry, through
+    the same ``BlockMap`` the reader uses. The first field of a split quantity or value
+    (available, pledged) takes the whole amount less the other fields ``campos`` carries, and a
+    multi-field code (``ativo`` + ``serie``) is not split back: only ``campos`` writes it.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    dict[str, str]
+        Fields by 4.01 tag (``parent/child`` for a nested one).
+    """
+    dict_derived = _text_fields(_derived_fields(cls_position, cls_map=_block_map(cls_position)))
+    return {
+        **cls_position.campos,
+        **{
+            str_field: _split_remainder(cls_position, str_field=str_field, str_text=str_text)
+            for str_field, str_text in dict_derived.items()
+            if str_field not in cls_position.campos
+        },
+    }
+
+
+@type_checker
+def _split_remainder(cls_position: Position, *, str_field: str, str_text: str) -> str:
+    """Return the amount left for the first field of a split once ``campos`` took its share.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+    str_field : str
+        A derived field name.
+    str_text : str
+        Its text, the whole amount when it is a quantity or value.
+
+    Returns
+    -------
+    str
+        ``str_text`` less the other split fields already in ``campos``; ``str_text`` itself for
+        any other field or when ``campos`` holds none of them.
+
+    Raises
+    ------
+    ValueError
+        When the other split fields already exceed the amount.
+    """
+    cls_map = _block_map(cls_position)
+    tuple_split = {
+        _first(cls_map.tuple_quantidade): cls_map.tuple_quantidade[1:],
+        _first(cls_map.tuple_valor): cls_map.tuple_valor[1:],
+    }.get(str_field, ())
+    decimal_taken = _sum(cls_position.campos, tuple_fields=tuple_split)
+    if decimal_taken is None:
+        return str_text
+    return _checked_rest(str_field, str_text=str_text, decimal_taken=decimal_taken)
+
+
+@type_checker
+def _checked_rest(str_field: str, *, str_text: str, decimal_taken: Decimal) -> str:
+    """Return the amount less what the other split fields took.
+
+    Parameters
+    ----------
+    str_field : str
+        The split's first field, named in the error.
+    str_text : str
+        The whole amount.
+    decimal_taken : decimal.Decimal
+        The share of the other fields.
+
+    Returns
+    -------
+    str
+        The remainder in positional notation.
+
+    Raises
+    ------
+    ValueError
+        When the remainder has the opposite sign of the amount (the other fields exceed it).
+    """
+    with localcontext(CTX_EXACT):
+        decimal_total = Decimal(str_text)
+        decimal_rest = decimal_total - decimal_taken
+    if decimal_rest * decimal_total < 0:
+        raise ValueError(
+            f"{str_field}: the other split fields ({decimal_taken}) exceed {str_text}"
+        )
+    return _format_decimal(decimal_rest)
+
+
+@type_checker
+def _block_map(cls_position: Position) -> BlockMap:
+    """Return the 4.01 block map of a position.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    BlockMap
+        The map of ``cls_position.bloco``.
+
+    Raises
+    ------
+    ValueError
+        When the position's ``bloco`` is not a 4.01 block.
+    """
+    if cls_position.bloco not in DICT_BLOCKS:
+        raise ValueError(f"bloco {cls_position.bloco!r} has no 4.01 block")
+    return DICT_BLOCKS[cls_position.bloco]
+
+
+@type_checker
+def _derived_fields(cls_position: Position, *, cls_map: BlockMap) -> dict[str | None, object]:
+    """Map the normalised values onto the block's fields.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+    cls_map : BlockMap
+        Its block map.
+
+    Returns
+    -------
+    dict
+        Values by field name; a field the block does not map has a ``None`` key.
+    """
+    return {
+        "isin": cls_position.isin,
+        "classeoperacao": cls_position.lado,
+        cls_map.str_cnpj: cls_position.cnpj,
+        cls_map.str_preco: cls_position.preco_unitario,
+        cls_map.str_vencimento: cls_position.vencimento,
+        _sole(cls_map.tuple_codigo): cls_position.codigo,
+        _first(cls_map.tuple_quantidade): cls_position.quantidade,
+        _first(cls_map.tuple_valor): cls_position.valor,
+    }
+
+
+@type_checker
+def _first(tuple_fields: tuple[str, ...]) -> str | None:
+    """Return the first field, or ``None`` when there is none.
+
+    Parameters
+    ----------
+    tuple_fields : tuple of str
+        Field names.
+
+    Returns
+    -------
+    str or None
+        The first name.
+    """
+    return tuple_fields[0] if tuple_fields else None
+
+
+@type_checker
+def _sole(tuple_fields: tuple[str, ...]) -> str | None:
+    """Return the field when it is the only one, else ``None``.
+
+    Parameters
+    ----------
+    tuple_fields : tuple of str
+        Field names.
+
+    Returns
+    -------
+    str or None
+        The single name.
+    """
+    return tuple_fields[0] if len(tuple_fields) == 1 else None
+
+
+@type_checker
+def _text_fields(dict_values: dict[str | None, object]) -> dict[str, str]:
+    """Format the filled values as 4.01 text.
+
+    Parameters
+    ----------
+    dict_values : dict
+        Values by tag; a ``None`` key or value is dropped.
+
+    Returns
+    -------
+    dict[str, str]
+        ``Decimal`` in positional notation (never an exponent), ``date`` as ``YYYYMMDD``, the
+        rest as text.
+    """
+    return {
+        str_field: _format(value)
+        for str_field, value in dict_values.items()
+        if str_field is not None and value is not None and value != ""
+    }
+
+
+@type_checker
+def _format_decimal(decimal_value: Decimal) -> str:
+    """Format a finite ``Decimal`` in positional notation.
+
+    Parameters
+    ----------
+    decimal_value : Decimal
+        The number.
+
+    Returns
+    -------
+    str
+        Positional text, never an exponent.
+
+    Raises
+    ------
+    ValueError
+        When the number is ``NaN`` or infinite.
+    """
+    if not decimal_value.is_finite():
+        raise ValueError(f"cannot write a non-finite Decimal: {decimal_value}")
+    return format(decimal_value, "f")
+
+
+_TUPLE_FORMATTERS: tuple[tuple[type, Callable[[object], str]], ...] = (
+    (Decimal, lambda decimal_value: _format_decimal(cast(Decimal, decimal_value))),
+    (date, lambda date_value: cast(date, date_value).strftime("%Y%m%d")),
+)
+
+
+@type_checker
+def _format(value: object) -> str:
+    """Format one value as 4.01 text.
+
+    Parameters
+    ----------
+    value : object
+        A ``Decimal``, a ``date`` or anything printable.
+
+    Returns
+    -------
+    str
+        Positional decimal, ``YYYYMMDD`` date, or ``str(value)``.
+    """
+    return next((fn for cls, fn in _TUPLE_FORMATTERS if isinstance(value, cls)), str)(value)
+
+
+@type_checker
+def _child(element_parent: Element, *, str_tag: str) -> Element:
+    """Return the child with that tag, creating it when absent.
+
+    Parameters
+    ----------
+    element_parent : xml.etree.ElementTree.Element
+        The parent.
+    str_tag : str
+        Child tag.
+
+    Returns
+    -------
+    xml.etree.ElementTree.Element
+        The existing or new child.
+    """
+    element_found = element_parent.find(str_tag)
+    return SubElement(element_parent, str_tag) if element_found is None else element_found
+
+
+@type_checker
+def _fill(element_parent: Element, *, dict_fields: dict[str, str]) -> None:
+    """Append the fields as children; ``parent/child`` becomes a nested element.
+
+    Parameters
+    ----------
+    element_parent : xml.etree.ElementTree.Element
+        Header or position block.
+    dict_fields : dict[str, str]
+        Field text by tag or ``parent/child`` path.
+    """
+    for str_path, str_text in dict_fields.items():
+        element_leaf = reduce(
+            lambda element, str_tag: _child(element, str_tag=str_tag),
+            str_path.split("/"),
+            element_parent,
+        )
+        element_leaf.text = str_text

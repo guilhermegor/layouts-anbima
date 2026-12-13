@@ -43,6 +43,31 @@ conteúdo) ou um stream binário aberto (`io.BufferedIOBase`, como `open(..., "r
 
 ---
 
+## Escrita
+
+### `write_401(cls_portfolio: Portfolio) -> bytes`
+
+Escreve uma carteira como arquivo de posição ANBIMA 4.01 (`arquivoposicao_4_01`) com um
+`fundo` ou `carteira`: o `header` vem da carteira e cada posição vira o elemento do seu `bloco`.
+Os `Position.campos` são escritos como estão e prevalecem: alterar `quantidade`, `valor` ou
+`preco_unitario` de uma posição lida de um arquivo não muda o que é escrito enquanto `campos`
+traz o campo (limpe `campos` ou o campo para escrever o valor novo); os campos normalizados preenchem só o que
+`campos` não traz, pelo mesmo mapeamento `DICT_BLOCKS` que a leitura usa. `Decimal` sai em
+notação posicional (sem expoente; `NaN`/infinito levantam `ValueError`) e datas como `YYYYMMDD`. Devolve o documento XML em UTF-8.
+A ordem dos elementos é a do `campos` e o `header` traz só
+os campos do modelo: o arquivo é lido por esta biblioteca, mas ainda não é garantido válido
+pelo XSD 4.01 (#7).
+
+Levanta `ValueError` quando `tipo_carteira` não é `fundo` nem `carteira`, ou quando o `bloco` de
+uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0).
+
+Para uma `Portfolio` lida de um arquivo 4.01, ler o resultado com `read_portfolios` devolve a
+mesma `Portfolio`. Uma posição montada só com campos normalizados volta com `campos` preenchido, e
+um `codigo` de vários campos (`ativo` + `serie`) só é escrito pelo `campos`. O cabeçalho escrito traz só
+os campos que o modelo guarda (nome do administrador, custodiante etc. não voltam).
+
+---
+
 ## Modelo
 
 ### `Portfolio`
