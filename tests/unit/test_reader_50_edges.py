@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -93,3 +94,16 @@ def test_read_50_date_with_trailing_junk_is_rejected() -> None:
     bytes_xml = PATH_50.read_bytes().replace(b"2026-12-03<", b"2026-12-03xyz<", 1)
     with pytest.raises(ValueError, match="StmtDtTm"):
         read_portfolios(bytes_xml)
+
+
+@pytest.mark.parametrize("str_zone", ["Z", "+03:00", "-03:00"])
+def test_read_50_date_with_timezone_is_read(str_zone: str) -> None:
+    """An ``xs:date`` may carry a timezone; the written date is kept.
+
+    Parameters
+    ----------
+    str_zone : str
+        Timezone suffix.
+    """
+    bytes_xml = PATH_50.read_bytes().replace(b"2026-12-03<", f"2026-12-03{str_zone}<".encode(), 1)
+    assert read_portfolios(bytes_xml)[0].data_posicao == date(2026, 12, 3)

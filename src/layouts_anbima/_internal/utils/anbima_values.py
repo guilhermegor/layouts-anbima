@@ -200,7 +200,8 @@ def _date_head(str_clean: str) -> str:
     Returns
     -------
     str
-        The first 10 characters when the text is exactly 10 long or continues with a ``T`` or
-        a space (a time part); otherwise the whole text, so parsing rejects the trailing junk.
+        The first 10 characters when the text is exactly 10 long or continues with a ``T``, a
+        space (a time part) or a timezone (``Z``, ``+hh:mm``, ``-hh:mm``);
+        otherwise the whole text, so parsing rejects the trailing junk.
     """
-    return str_clean[:10] if str_clean[10:11] in {"", "T", " "} else str_clean
+    return str_clean[:10] if str_clean[10:11] in {"", "T", " ", "Z", "+", "-"} else str_clean
