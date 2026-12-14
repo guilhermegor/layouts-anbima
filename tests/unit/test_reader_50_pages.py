@@ -226,7 +226,7 @@ def test_read_50_present_level_1_table_does_not_warn() -> None:
     with warnings.catch_warnings(record=True) as list_caught:
         warnings.simplefilter("always")
         read_portfolios(BYTES_PAGED)
-    assert [str(w.message) for w in list_caught if "TABELA NIVEL 1" in str(w.message)] == []
+    assert [str(w.message) for w in list_caught] == []
 
 
 def _with_quantity(str_inner: str) -> bytes:
@@ -327,3 +327,27 @@ def test_read_50_intermediary_info_is_an_allowed_child() -> None:
         "</doc:SctiesBalAcctgRpt>", "<doc:IntrmyInf/></doc:SctiesBalAcctgRpt>", 1
     )
     assert len(read_portfolios(str_xml.encode())) == 1
+
+
+@pytest.mark.parametrize(
+    ("str_closing", "str_child"),
+    [
+        ("</doc:SctiesBalAcctgRpt>", "<doc:AltrnRptgCcyTtlAmts/>"),
+        ("</doc:SctiesBalAcctgRpt>", "<doc:AcctOwnr/><doc:AcctSvcr/><doc:SfkpgAcct/>"),
+        ("</doc:SubAcctDtls>", "<doc:AcctOwnr/>"),
+    ],
+)
+def test_read_50_schema_listed_children_are_allowed(*, str_closing: str, str_child: str) -> None:
+    """Children ``semt.003.001.04`` lists (report and sub-account level) are not refused."""
+    str_xml = BYTES_PAGED.decode().replace(str_closing, f"{str_child}{str_closing}", 1)
+    assert len(read_portfolios(str_xml.encode())) == 1
+
+
+def test_read_50_unknown_element_wins_over_missing_date() -> None:
+    """The structure check runs first, so an unknown element is named even without a date."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>", "<doc:Mystery>x</doc:Mystery></doc:SctiesBalAcctgRpt>", 1
+    )
+    str_xml = re.sub(r"<doc:StmtDtTm>.*?</doc:StmtDtTm>", "", str_xml, count=1)
+    with pytest.raises(ValueError, match="<Mystery>"):
+        read_portfolios(str_xml.encode())
