@@ -4,7 +4,8 @@ The strategies aim to generate values the layout can hold (one numeric strategy 
 integer and 5 decimal digits feeds every field, so that is not proven per field), so a failure
 is most likely a real disagreement between a reader and a writer mapping. Not generated, because
 the writer does not write them back from the model: a multi-field code (``ativo`` + ``serie``,
-only ``campos`` writes it) and a swap ``valor`` (the reader derives it from two legs).
+only ``campos`` writes it) and, in 4.01 only, a swap ``valor`` (the 4.01 reader derives it
+from two legs; the 5.0 reader reads it as written).
 """
 
 from __future__ import annotations
@@ -76,12 +77,16 @@ def _product(cls_position: Position) -> Decimal | None:
         return None if None in tuple_pair else tuple_pair[0] * tuple_pair[1]
 
 
+def _no_valor(cls_position: Position) -> None:
+    """Return no value: the reader derives a swap value from two legs the model lacks."""
+
+
 def _own_valor(cls_position: Position) -> Decimal | None:
     """Return the drawn value unchanged."""
     return cls_position.valor
 
 
-_DICT_VALOR_RULES = {"cotas": _product, "swap": lambda cls_position: None}
+_DICT_VALOR_RULES = {"cotas": _product, "swap": _no_valor}
 assert set(_DICT_VALOR_RULES) <= set(DICT_BLOCKS)
 
 
@@ -220,7 +225,7 @@ _POSITIONS_50 = st.sampled_from(_TIPOS_50).flatmap(
             quantidade=_opt(_DECIMALS),
             preco_unitario=_opt(_DECIMALS),
             valor=_opt(_DECIMALS),
-            lado=_opt(st.sampled_from(["C", "V"])),
+            lado=_opt(_SIDES),
             vencimento=_opt(_DATES),
         )
         .map(_quota_code)
@@ -251,18 +256,20 @@ _PORTFOLIOS_50 = st.booleans().flatmap(lambda is_fund: _portfolio_50_of(is_fund=
 
 
 def _priced(cls_position: Position) -> Position:
-    """Give a position what the 5.0 schema mandates, keeping its exposure tied to its value."""
+    """Give a position what the 5.0 schema mandates, with a price type and exposure that fit it."""
     return _exposed(
-        replace(
-            cls_position,
-            preco_unitario=Decimal(1)
-            if cls_position.preco_unitario is None
-            else abs(cls_position.preco_unitario),
-            quantidade=Decimal(1)
-            if cls_position.quantidade is None
-            else abs(cls_position.quantidade),
-            valor=Decimal(1) if cls_position.valor is None else cls_position.valor,
-            lado=cls_position.lado or "C",
+        _market_priced(
+            replace(
+                cls_position,
+                preco_unitario=Decimal(1)
+                if cls_position.preco_unitario is None
+                else abs(cls_position.preco_unitario),
+                quantidade=Decimal(1)
+                if cls_position.quantidade is None
+                else abs(cls_position.quantidade),
+                valor=Decimal(1) if cls_position.valor is None else cls_position.valor,
+                lado=cls_position.lado or "C",
+            )
         )
     )
 
