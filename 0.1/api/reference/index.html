@@ -1490,11 +1490,11 @@ a ponta vendida, <code>lado == "V"</code>). Nunca é um palpite: falta de insumo
 </tr>
 <tr>
 <td><code>FUTU</code>, 4.01</td>
-<td><code>vltotalpos</code>, o nocional que o arquivo já traz (a 4.01 não tem multiplicador); <code>None</code> se ausente</td>
+<td><code>vltotalpos</code> (a 4.01 não tem multiplicador e o manual não lhe dá sinal), com o sinal de <code>classeoperacao</code>: <code>-abs</code> para <code>V</code>, <code>abs</code> para <code>C</code>, como escrito sem lado; <code>None</code> se ausente</td>
 </tr>
 <tr>
 <td><code>OPTN</code></td>
-<td>nocional simples, não ajustado por delta: <code>quantidade</code> × preço de exercício (4.01 <code>precoexercicio</code>; 5.0 <code>StrkPric</code>, senão <code>ExrcPric</code>) × <code>CtrctSz</code> (5.0, 1 quando ausente); <code>None</code> sem preço de exercício</td>
+<td>nocional simples, não ajustado por delta: <code>quantidade</code> × preço de exercício (4.01 <code>precoexercicio</code>; 5.0 <code>StrkPric</code>, senão <code>ExrcPric</code>) × <code>CtrctSz</code> (5.0, 1 quando ausente; 0 vale 0); <code>None</code> sem preço de exercício</td>
 </tr>
 <tr>
 <td>demais</td>
