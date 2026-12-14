@@ -245,6 +245,7 @@ def test_round_trip_50(cls_portfolio: Portfolio) -> None:
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="write_50 writes cnpj_administrador as the header Fr party; the reader drops it",
 )
 def test_round_trip_50_keeps_the_administrator() -> None:
@@ -264,6 +265,7 @@ def test_round_trip_50_keeps_the_administrator() -> None:
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="write_50 writes the scheme 'CPF' for a person-owned portfolio; the XSD needs 4 chars",
 )
 def test_write_50_meets_the_xsd_for_a_person_owned_portfolio() -> None:
@@ -298,8 +300,10 @@ _PRICED_PORTFOLIOS_50 = _PORTFOLIOS_50.map(
         posicoes=tuple(
             replace(
                 cls_pos,
-                preco_unitario=abs(cls_pos.preco_unitario or Decimal(1)),
-                quantidade=abs(cls_pos.quantidade or Decimal(1)),
+                preco_unitario=Decimal(1)
+                if cls_pos.preco_unitario is None
+                else abs(cls_pos.preco_unitario),
+                quantidade=Decimal(1) if cls_pos.quantidade is None else abs(cls_pos.quantidade),
                 valor=cls_pos.valor if cls_pos.valor is not None else Decimal(1),
                 lado=cls_pos.lado or "C",
             )
