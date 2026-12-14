@@ -1,7 +1,7 @@
 # AGENTS.md — `_internal/config/`
 
 `config/` is the home of **every private structural declaration** — the shapes and
-interfaces the library conforms to. It holds two sub-packages, all under `_internal/`
+interfaces the library conforms to. It holds `ports/` (and the opt-in `schemas/`), all under `_internal/`
 (they ship inside the wheel but are **not part of the public API** — consumers import the
 library's core, never `_internal`):
 
