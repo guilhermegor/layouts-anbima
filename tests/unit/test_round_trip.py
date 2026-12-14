@@ -85,16 +85,34 @@ _DICT_VALOR_RULES = {"cotas": _product, "swap": lambda cls_position: None}
 assert set(_DICT_VALOR_RULES) <= set(DICT_BLOCKS)
 
 
+_TIPOS_NOTIONAL = frozenset({"FUTU", "OPTN"})
+
+
+def _exposed(cls_position: Position) -> Position:
+    """Apply the exposure the reader derives: ``valor``, or none for a future or an option.
+
+    A future or option exposure comes from fields the model does not carry (``vltotalpos``,
+    ``precoexercicio``, the contract size), so the writer leaves them out and the reader finds
+    nothing to derive it from.
+    """
+    return replace(
+        cls_position,
+        exposicao=None if cls_position.tipo in _TIPOS_NOTIONAL else cls_position.valor,
+    )
+
+
 def _consistent(cls_position: Position) -> Position:
     """Apply what the reader derives: the quota/swap value, and a code that is the CNPJ."""
     cls_map = DICT_BLOCKS[cls_position.bloco]
     fn_valor = _DICT_VALOR_RULES.get(cls_position.bloco, _own_valor)
-    return replace(
-        cls_position,
-        valor=fn_valor(cls_position),
-        codigo=cls_position.cnpj
-        if cls_map.tuple_codigo == (cls_map.str_cnpj,)
-        else cls_position.codigo,
+    return _exposed(
+        replace(
+            cls_position,
+            valor=fn_valor(cls_position),
+            codigo=cls_position.cnpj
+            if cls_map.tuple_codigo == (cls_map.str_cnpj,)
+            else cls_position.codigo,
+        )
     )
 
 
@@ -199,19 +217,23 @@ def _quota_code(cls_position: Position) -> Position:
 
 
 _POSITIONS_50 = st.sampled_from(_TIPOS_50).flatmap(
-    lambda str_tipo: st.builds(
-        Position,
-        tipo=st.just(str_tipo),
-        bloco=st.just(str_tipo),
-        codigo=_opt(_TEXT),
-        isin=_opt(_ISIN),
-        cnpj=_opt(_CNPJ),
-        quantidade=_opt(_DECIMALS),
-        preco_unitario=_opt(_DECIMALS),
-        valor=_opt(_DECIMALS),
-        lado=_opt(st.sampled_from(["C", "V"])),
-        vencimento=_opt(_DATES),
-    ).map(_quota_code)
+    lambda str_tipo: (
+        st.builds(
+            Position,
+            tipo=st.just(str_tipo),
+            bloco=st.just(str_tipo),
+            codigo=_opt(_TEXT),
+            isin=_opt(_ISIN),
+            cnpj=_opt(_CNPJ),
+            quantidade=_opt(_DECIMALS),
+            preco_unitario=_opt(_DECIMALS),
+            valor=_opt(_DECIMALS),
+            lado=_opt(st.sampled_from(["C", "V"])),
+            vencimento=_opt(_DATES),
+        )
+        .map(_quota_code)
+        .map(_exposed)
+    )
 )
 
 
