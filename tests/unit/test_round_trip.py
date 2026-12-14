@@ -12,11 +12,32 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
+from functools import cache
+from pathlib import Path
 
 from hypothesis import given, settings, strategies as st
+import pytest
 
-from layouts_anbima import Portfolio, Position, read_portfolios, write_401
+from layouts_anbima import Portfolio, Position, read_portfolios, write_50, write_401
 from layouts_anbima._internal.utils.anbima_401 import DICT_BLOCKS, BlockMap
+
+
+PATH_XSD = Path(__file__).resolve().parents[1] / "fixtures" / "xsd" / "50"
+
+
+@cache
+def _schema_50() -> object:
+    """Return the compiled 5.0 schema vendored under ``tests/fixtures/xsd``; skip without lxml."""
+    etree = pytest.importorskip("lxml.etree")
+    return etree.XMLSchema(etree.parse(str(PATH_XSD / "SchemaPosicaoAtivos_v2.xsd")))
+
+
+def _xsd_errors(bytes_xml: bytes) -> list[str]:
+    """Return the schema errors of a 5.0 document, empty when it is valid."""
+    etree = pytest.importorskip("lxml.etree")
+    cls_schema = _schema_50()
+    cls_schema.validate(etree.fromstring(bytes_xml))
+    return [cls_error.message for cls_error in cls_schema.error_log]
 
 
 _DATES = st.dates(min_value=date(1900, 1, 1), max_value=date(2100, 12, 31))
@@ -38,6 +59,7 @@ _TEXT = (
 )
 _CNPJ = st.text(alphabet="0123456789", min_size=14, max_size=14)
 _CPF = st.text(alphabet="0123456789", min_size=11, max_size=11)
+_ISIN = st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", min_size=12, max_size=12)
 _SIDES = st.sampled_from(["C", "V", "D"])
 
 
@@ -140,3 +162,155 @@ def test_write_401_is_stable_after_a_read(cls_portfolio: Portfolio) -> None:
     bytes_first = write_401(cls_portfolio)
     (cls_read,) = read_portfolios(bytes_first)
     assert write_401(cls_read) == bytes_first
+
+
+_TIPOS_50 = (
+    "GOVE",
+    "CORP",
+    "DEBE",
+    "EQUI",
+    "SHAR",
+    "CASH",
+    "REAL",
+    "LOAN",
+    "FUTU",
+    "OPTN",
+    "SWAP",
+    "FWRD",
+    "OTHR",
+)
+_QUOTA_VALUES = st.decimals(
+    min_value=Decimal(1),
+    max_value=Decimal("9999999999999.99999"),
+    allow_nan=False,
+    allow_infinity=False,
+    places=5,
+)
+
+
+def _quota_code(cls_position: Position) -> Position:
+    """Give a quota with a CNPJ that CNPJ as code: the reader reads a quota's code from it."""
+    return replace(
+        cls_position,
+        codigo=(cls_position.cnpj or cls_position.codigo)
+        if cls_position.tipo == "SHAR"
+        else cls_position.codigo,
+    )
+
+
+_POSITIONS_50 = st.sampled_from(_TIPOS_50).flatmap(
+    lambda str_tipo: st.builds(
+        Position,
+        tipo=st.just(str_tipo),
+        bloco=st.just(str_tipo),
+        codigo=_opt(_TEXT),
+        isin=_opt(_ISIN),
+        cnpj=_opt(_CNPJ),
+        quantidade=_opt(_DECIMALS),
+        preco_unitario=_opt(_DECIMALS),
+        valor=_opt(_DECIMALS),
+        lado=_opt(st.sampled_from(["C", "V"])),
+        vencimento=_opt(_DATES),
+    ).map(_quota_code)
+)
+
+
+def _portfolio_50_of(*, is_fund: bool) -> st.SearchStrategy[Portfolio]:
+    """Return a strategy of 5.0 portfolios, with what the fund header makes mandatory."""
+    return st.builds(
+        Portfolio,
+        versao=st.just("5.0"),
+        tipo_carteira=st.just("fundo" if is_fund else "carteira"),
+        cnpj=_CNPJ if is_fund else st.one_of(_CNPJ, _CPF),
+        nome=_opt(_TEXT),
+        data_posicao=_DATES,
+        patrimonio_liquido=_DECIMALS,
+        valor_cota=_QUOTA_VALUES,
+        cnpj_gestor=_opt(_CNPJ),
+        cnpj_administrador=st.none(),
+        posicoes=st.lists(_POSITIONS_50, max_size=8).map(tuple),
+    )
+
+
+_PORTFOLIOS_50 = st.booleans().flatmap(lambda is_fund: _portfolio_50_of(is_fund=is_fund))
+
+
+@settings(max_examples=200, deadline=None)
+@given(cls_portfolio=_PORTFOLIOS_50)
+def test_round_trip_50(cls_portfolio: Portfolio) -> None:
+    """Reading what ``write_50`` wrote gives back the portfolio, ``campos`` aside."""
+    (cls_read,) = read_portfolios(write_50(cls_portfolio))
+    assert _without_campos(cls_read) == cls_portfolio
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="write_50 writes cnpj_administrador as the header Fr party; the reader drops it",
+)
+def test_round_trip_50_keeps_the_administrator() -> None:
+    """The administrator a 5.0 portfolio carries survives a write and a read."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="fundo",
+        cnpj="11222333000181",
+        nome=None,
+        data_posicao=date(2026, 12, 3),
+        patrimonio_liquido=Decimal(10),
+        valor_cota=Decimal(1),
+        cnpj_administrador="44555666000100",
+    )
+    assert read_portfolios(write_50(cls_portfolio)) == [cls_portfolio]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="write_50 writes the scheme 'CPF' for a person-owned portfolio; the XSD needs 4 chars",
+)
+def test_write_50_meets_the_xsd_for_a_person_owned_portfolio() -> None:
+    """A ``carteira`` owned by a CPF, with a position, validates against the schema."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="carteira",
+        cnpj="12345678909",
+        nome=None,
+        data_posicao=date(2026, 12, 3),
+        patrimonio_liquido=Decimal(10),
+        valor_cota=Decimal(1),
+        posicoes=(
+            Position(
+                tipo="GOVE",
+                bloco="GOVE",
+                quantidade=Decimal(1),
+                preco_unitario=Decimal(1),
+                valor=Decimal(1),
+                lado="C",
+            ),
+        ),
+    )
+    assert _xsd_errors(write_50(cls_portfolio)) == []
+
+
+_PRICED_PORTFOLIOS_50 = _PORTFOLIOS_50.map(
+    lambda cls_portfolio: replace(
+        cls_portfolio,
+        cnpj=cls_portfolio.cnpj.rjust(14, "0"),
+        patrimonio_liquido=abs(cls_portfolio.patrimonio_liquido),
+        posicoes=tuple(
+            replace(
+                cls_pos,
+                preco_unitario=abs(cls_pos.preco_unitario or Decimal(1)),
+                quantidade=abs(cls_pos.quantidade or Decimal(1)),
+                valor=cls_pos.valor if cls_pos.valor is not None else Decimal(1),
+                lado=cls_pos.lado or "C",
+            )
+            for cls_pos in cls_portfolio.posicoes
+        ),
+    )
+)
+
+
+@settings(max_examples=100, deadline=None)
+@given(cls_portfolio=_PRICED_PORTFOLIOS_50)
+def test_write_50_meets_the_published_xsd(cls_portfolio: Portfolio) -> None:
+    """A 5.0 portfolio whose positions carry what the schema mandates validates against it."""
+    assert _xsd_errors(write_50(cls_portfolio)) == []
