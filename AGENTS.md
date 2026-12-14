@@ -17,7 +17,7 @@ specific to this skeleton.
 
 ⚠️ The shared boundary rule 1 (the seam knows the vendor) has one tier-specific twist here:
 a caller imports the seam **package-qualified** —
-`from <project_name>._internal.utils.http_downloader import download_file` — never a bare
+`from <project_name>._internal.utils.br_identifiers import …` — never a bare
 `from utils…`, which resolves only by accident of `sys.path` and breaks once the wheel is
 installed.
 
@@ -36,10 +36,8 @@ src/<project_name>/
     reader.py, writer.py   # read ANBIMA position files (4.01 and 5.0); write 4.01 and 5.0
     portfolio.py, position.py  # the public data model (reader output, writer input)
     _internal/             # PRIVATE — ships in the wheel, but not a public API
-        utils/             # vendored helpers (dtypes, tabular_reader, retry/, http_downloader,
-                           #   text, zip_extractor, br_identifiers, typing/)
+        utils/             # vendored helpers (br_identifiers, typing/, the anbima_* modules)
         config/            # ALL private structural declarations (one config/CLAUDE.md maps them)
-            contracts/     # FileContract declarations (one per input source)
             ports/         # private behavioural ABCs (hexagonal ports; ABCTypeCheckerMeta) — opt-in
             # schemas/     # (opt-in) Pydantic models mirroring an external standard, or the
                            #   library's own product — the ONLY home of pydantic models
@@ -53,7 +51,7 @@ tests/
 `<project_name>._internal` is vendored support code: it ships inside the wheel (so imports
 resolve after `pip install`), but the leading underscore marks it off-limits — keep it out
 of your public `__all__`. The internal imports are package-qualified
-(`from <project_name>._internal.utils.dtypes import …`).
+(`from <project_name>._internal.utils.anbima_reader import …`).
 
 **Consumer-built schema models stay in `_internal/config/schemas/`.** When the models are the
 library's product (consumers construct them), the file location is still an implementation
@@ -90,8 +88,7 @@ pickles) shows the `_internal` path, so moving the file later is a pickle-compat
 - **Tests**: `pytest` — `poe unit_tests`. Write
   pytest-style functions with fixtures, not `unittest.TestCase`.
 - **Explicit column typing & Brazilian identifiers** — if the library touches pandas, type
-  every DataFrame on load via `apply_dtypes` (`_internal.utils.dtypes`, never pandas'
-  inference), route reads through `_internal.utils.tabular_reader`, and use
+  every DataFrame on load explicitly (never pandas' inference), and use
   `_internal.utils.br_identifiers` for CNPJ/CPF (alphanumeric-aware for the 2026 CNPJ).
 - **No `.env`** — a distributable library has no runtime env to seed (unlike the service
   tiers), so none is shipped. This does not block the opt-in OTLP log exporter
@@ -101,8 +98,7 @@ pickles) shows the `_internal` path, so moving the file later is a pickle-compat
   `ts_lib.sh` already uses. `configure_otel_logging(logger)` is injected, never auto-run on
   import, matching the dependency-injection rule below.
 - **Logging via dependency injection** — never hard-import a logging backend in a helper;
-  inject a logger (stdlib default), as `_internal/utils/retry/log_emitter.py`'s `LogEmitter`
-  shows. The
+  inject a logger (stdlib default). The
   in-repo `logs.py` helper is **opt-in** at scaffold time; see `_internal/utils/CLAUDE.md`.
 - **Every imported package is a direct dependency.** If a module `import`s a package, declare
   it in `pyproject.toml` — even when it is already installed transitively via another dep. A
@@ -157,5 +153,4 @@ summary: run `poe enable_pages` once afterwards.
 - Keep `src/<project_name>/` as the importable package root; grow the public API there.
 - Add sub-packages as the project grows — do not dump everything into one module.
 - Mirror the test folder hierarchy to match the package structure.
-- Drop `_internal/config/contracts` (and the pandas deps) if the library never reads
-  tabular inputs.
+- Drop `_internal/config/ports` if no two macro-sections share an operation.
