@@ -852,3 +852,60 @@ def test_write_50_writes_the_manager_as_account_servicer_and_reads_it_back() -> 
     """``cnpj_gestor`` becomes ``AcctSvcr`` and comes back from the reader."""
     cls_portfolio = replace(_portfolio(), cnpj_gestor="44555666000154")
     assert read_portfolios(write_50(cls_portfolio))[0].cnpj_gestor == "44555666000154"
+
+
+@pytest.mark.parametrize(
+    ("decimal_price", "str_expected"),
+    [
+        (Decimal("2.12345678"), "2.12345678"),
+        (Decimal("1.1234567890123"), "1.1234567890123"),
+        (Decimal("1.12345678901239"), "1.1234567890123"),
+    ],
+)
+def test_write_50_position_price_keeps_up_to_13_decimals_and_cuts_beyond(
+    *, decimal_price: Decimal, str_expected: str
+) -> None:
+    """A position price keeps 13 places and truncates (never rounds up) past them.
+
+    Parameters
+    ----------
+    decimal_price : decimal.Decimal
+        The unit price of the position.
+    str_expected : str
+        Text expected in the ``Amt`` element.
+    """
+    cls_position = Position(
+        tipo="CASH", bloco="CASH", valor=Decimal(1), preco_unitario=decimal_price
+    )
+    assert f'<doc:Amt Ccy="BRL">{str_expected}</doc:Amt>' in _xml_50(cls_position=cls_position)
+
+
+@pytest.mark.parametrize(
+    ("decimal_quota", "str_expected"),
+    [
+        (Decimal("1.23456789"), "1.23456789"),
+        (Decimal("1.12345678901239"), "1.1234567890123"),
+    ],
+)
+def test_write_50_quota_value_keeps_up_to_13_decimals_and_cuts_beyond(
+    *, decimal_quota: Decimal, str_expected: str
+) -> None:
+    """The fund quota value keeps 13 places and truncates (never rounds up) past them.
+
+    Parameters
+    ----------
+    decimal_quota : decimal.Decimal
+        The quota value of the fund.
+    str_expected : str
+        Text expected in the ``Amt`` element.
+    """
+    cls_portfolio = replace(_portfolio(), valor_cota=decimal_quota)
+    assert f'<doc:Amt Ccy="BRL">{str_expected}</doc:Amt>' in write_50(cls_portfolio).decode()
+
+
+def test_write_50_position_value_stays_at_5_decimals() -> None:
+    """A plain amount (``AggtBal``/``Val``) keeps the 5-place cut: only the price is wider."""
+    cls_position = Position(
+        tipo="CASH", bloco="CASH", valor=Decimal("1.123456789"), preco_unitario=Decimal(1)
+    )
+    assert '<doc:Amt Ccy="BRL">1.12345</doc:Amt>' in _xml_50(cls_position=cls_position)
