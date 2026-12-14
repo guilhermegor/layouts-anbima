@@ -363,6 +363,43 @@ def _valor_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> D
 
 
 @type_checker
+def _as_written(decimal_value: Decimal) -> Decimal:
+    """Return the value untouched; ``+x`` would round under the caller's context.
+
+    Parameters
+    ----------
+    decimal_value : decimal.Decimal
+        The value.
+
+    Returns
+    -------
+    decimal.Decimal
+        The same value.
+    """
+    return decimal_value
+
+
+@type_checker
+def _short_notional(decimal_value: Decimal) -> Decimal:
+    """Return ``-abs(x)`` exactly; the operators would round under the caller's context.
+
+    Parameters
+    ----------
+    decimal_value : decimal.Decimal
+        The value.
+
+    Returns
+    -------
+    decimal.Decimal
+        The negated absolute value.
+    """
+    return decimal_value.copy_abs().copy_negate()
+
+
+_DICT_FUTURE_SIGNS = {"V": _short_notional, "C": Decimal.copy_abs}
+
+
+@type_checker
 def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> Decimal | None:
     """Return a future's notional: ``vltotalpos`` signed by ``lado``.
 
@@ -382,8 +419,8 @@ def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> 
     decimal_total = to_decimal(dict_campos.get("vltotalpos"), str_field="vltotalpos")
     if decimal_total is None:
         return None
-    dict_signed = {"V": -abs(decimal_total), "C": abs(decimal_total)}
-    return dict_signed.get(cls_position.lado or "", decimal_total)
+    fn_sign = _DICT_FUTURE_SIGNS.get(cls_position.lado or "", _as_written)
+    return fn_sign(decimal_total)
 
 
 @type_checker

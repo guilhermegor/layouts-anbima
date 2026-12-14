@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from io import BytesIO
 from pathlib import Path
 
@@ -487,6 +487,29 @@ def test_exposicao_401_future_is_signed_by_lado(
         .replace(b"<classeoperacao>V<", f"<classeoperacao>{str_lado}<".encode())
     )
     assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
+
+
+@pytest.mark.parametrize(("str_lado", "str_expected"), [("V", "-2750000.01"), ("C", "2750000.01")])
+def test_exposicao_401_future_sign_ignores_the_decimal_context(
+    *, str_lado: str, str_expected: str
+) -> None:
+    """The signed notional keeps every digit under a narrow caller context.
+
+    Parameters
+    ----------
+    str_lado : str
+        ``classeoperacao`` of the future.
+    str_expected : str
+        Expected ``exposicao``, which needs 9 digits.
+    """
+    bytes_xml = (
+        PATH_401.read_bytes()
+        .replace(b"<vltotalpos>-2750000.00<", b"<vltotalpos>2750000.01<")
+        .replace(b"<classeoperacao>V<", f"<classeoperacao>{str_lado}<".encode())
+    )
+    with localcontext() as ctx_decimal:
+        ctx_decimal.prec = 6
+        assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
 
 
 def test_exposicao_401_future_without_notional_is_none() -> None:
