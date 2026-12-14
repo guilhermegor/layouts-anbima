@@ -14,11 +14,9 @@ reports "template changed since scaffold" for a file the project left alone and 
 changed" for one it edited too; a project's own edits are never reported on their own.
 Rationale: ``templates/python-common/docs/template-updates.md`` in the BlueprintX checkout.
 
-Reporter, not a gate — like ``check_contract_drift.py`` in this same directory (read its
-header first; the reasoning is identical). Drift in a downstream project is not that
-project's fault on the day it is detected: a template gaining a fix after a project was
-scaffolded and a source dropping a column are the same shape, something changed on a
-DIFFERENT clock than the one CI is checking. So this always exits 0.
+Reporter, not a gate. Drift in a downstream project is not that project's fault on the
+day it is detected: a template gaining a fix after a project was scaffolded is something
+that changed on a DIFFERENT clock than the one CI is checking. So this always exits 0.
 
 What it needs to run: a BLUEPRINTX CHECKOUT (``--blueprintx-root``, or
 ``BLUEPRINTX_TEMPLATE_ROOT`` in the environment) — nothing here vendors a second copy of the

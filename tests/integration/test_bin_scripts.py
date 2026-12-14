@@ -338,7 +338,6 @@ def test_prune_keeps_only_the_configured_backends_driver(
 
 _GLYPH_GATES = (
     "check_backlog_ledger.py",
-    "check_contract_drift.py",
     "check_docs_code_refs.py",
     "check_docs_sections.py",
     "check_docstrings.py",

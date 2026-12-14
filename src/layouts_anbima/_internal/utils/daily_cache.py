@@ -18,11 +18,10 @@ this — a cache cannot represent a value that moved after it was written.
 "today" silently re-downloads at midnight and, worse, splits one logical day across two files.
 
 **Cache policy belongs to the caller's intent, not to the client.** A scheduled drift job wants
-the opposite of this module (see ``bin/check_contract_drift.py``): a cached read cannot detect
-drift, and a partially-populated cache gets reported *as* drift. That is why the switch is an
-explicit argument rather than an ambient default — pass ``bool_use_cache=False`` (or call
-``utils.http_downloader.download_file`` directly) from any caller whose question is "did the
-source change?".
+the opposite of this module: a cached read cannot detect drift, and a partially-populated
+cache gets reported *as* drift. That is why the switch is an explicit argument rather than an
+ambient default — pass ``bool_use_cache=False`` (or bypass the cache and download directly)
+from any caller whose question is "did the source change?".
 """
 
 from __future__ import annotations
