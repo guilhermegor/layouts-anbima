@@ -1,7 +1,8 @@
 """Round-trip property tests: ``read(write(portfolio))`` gives back the portfolio.
 
-The strategies only generate what each layout can represent, so a failure is a real
-disagreement between a reader and a writer mapping, never a lossy value. Not generated, because
+The strategies aim to generate values the layout can hold (one numeric strategy of at most 13
+integer and 5 decimal digits feeds every field, so that is not proven per field), so a failure
+is most likely a real disagreement between a reader and a writer mapping. Not generated, because
 the writer does not write them back from the model: a multi-field code (``ativo`` + ``serie``,
 only ``campos`` writes it) and a swap ``valor`` (the reader derives it from two legs).
 """
@@ -27,7 +28,11 @@ _DECIMALS = st.decimals(
     places=5,
 )
 _TEXT = (
-    st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", min_size=1, max_size=20)
+    st.text(
+        alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ÁÉÍÓÚÃÕÇáéíóúãõç&<>",
+        min_size=1,
+        max_size=20,
+    )
     .map(str.strip)
     .filter(bool)
 )
@@ -43,10 +48,10 @@ def _opt(strategy: st.SearchStrategy, *, drawn: bool = True) -> st.SearchStrateg
 
 def _product(cls_position: Position) -> Decimal | None:
     """Return the exact quantity times unit price, the quota value the reader computes."""
-    pair = (cls_position.quantidade, cls_position.preco_unitario)
-    with localcontext() as ctx:
-        ctx.prec = 80
-        return None if None in pair else pair[0] * pair[1]
+    tuple_pair = (cls_position.quantidade, cls_position.preco_unitario)
+    with localcontext() as cls_ctx:
+        cls_ctx.prec = 80
+        return None if None in tuple_pair else tuple_pair[0] * tuple_pair[1]
 
 
 def _own_valor(cls_position: Position) -> Decimal | None:
@@ -54,13 +59,14 @@ def _own_valor(cls_position: Position) -> Decimal | None:
     return cls_position.valor
 
 
-_VALOR_RULES = {"cotas": _product, "swap": lambda cls_position: None}
+_DICT_VALOR_RULES = {"cotas": _product, "swap": lambda cls_position: None}
+assert set(_DICT_VALOR_RULES) <= set(DICT_BLOCKS)
 
 
 def _consistent(cls_position: Position) -> Position:
     """Apply what the reader derives: the quota/swap value, and a code that is the CNPJ."""
     cls_map = DICT_BLOCKS[cls_position.bloco]
-    fn_valor = _VALOR_RULES.get(cls_position.bloco, _own_valor)
+    fn_valor = _DICT_VALOR_RULES.get(cls_position.bloco, _own_valor)
     return replace(
         cls_position,
         valor=fn_valor(cls_position),
@@ -115,7 +121,7 @@ def _without_campos(cls_portfolio: Portfolio) -> Portfolio:
     """Drop the raw ``campos``: the reader fills them, the model that was written has none."""
     return replace(
         cls_portfolio,
-        posicoes=tuple(replace(pos, campos={}) for pos in cls_portfolio.posicoes),
+        posicoes=tuple(replace(cls_pos, campos={}) for cls_pos in cls_portfolio.posicoes),
     )
 
 

@@ -55,3 +55,4 @@ docs/dotfiles-dev-lessons.md
 .env.production
 
 data/app.db
+.hypothesis/
