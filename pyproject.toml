@@ -70,7 +70,6 @@ mkdocs-material = ">=9.5.0"
 pymdown-extensions = ">=10.0"
 mike = ">=2.1.0"
 
-
 [tool.poetry-dynamic-versioning]
 enable = true
 vcs = "git"
