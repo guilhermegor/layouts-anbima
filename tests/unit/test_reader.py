@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from io import BytesIO
 from pathlib import Path
+import warnings
 
 import pandas as pd
 import pytest
@@ -22,6 +23,7 @@ from layouts_anbima import (
     read_portfolios,
     read_positions,
 )
+from layouts_anbima._internal.utils.anbima_values import notional
 
 
 PATH_DATA = Path(__file__).resolve().parent / "data"
@@ -510,6 +512,70 @@ def test_exposicao_401_future_sign_ignores_the_decimal_context(
     with localcontext() as ctx_decimal:
         ctx_decimal.prec = 6
         assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
+
+
+def _read_with_warnings(bytes_xml: bytes, *, str_block: str) -> tuple[Position, list[str]]:
+    """Read one 4.01 block, recording the ``UserWarning`` texts the read emits.
+
+    Parameters
+    ----------
+    bytes_xml : bytes
+        A 4.01 document.
+    str_block : str
+        Block to return.
+
+    Returns
+    -------
+    tuple of (Position, list of str)
+        The position and the warning messages.
+    """
+    with warnings.catch_warnings(record=True) as list_record:
+        warnings.simplefilter("always")
+        cls_position = _by_block(bytes_xml)[str_block]
+    return cls_position, [
+        str(cls_warning.message)
+        for cls_warning in list_record
+        if issubclass(cls_warning.category, UserWarning)
+    ]
+
+
+def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once() -> None:
+    """An unrecognised side keeps ``vltotalpos`` as written and warns once, naming the value."""
+    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<")
+    cls_future, list_messages = _read_with_warnings(bytes_xml, str_block="futuros")
+    assert (cls_future.exposicao, ["'X'" in str_message for str_message in list_messages]) == (
+        Decimal("-2750000.00"),
+        [True],
+    )
+
+
+def test_exposicao_401_future_with_empty_lado_does_not_warn() -> None:
+    """A future with no side reads as written without a warning."""
+    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao><")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _by_block(bytes_xml)["futuros"].exposicao == Decimal("-2750000.00")
+
+
+def test_exposicao_401_option_with_unrecognised_lado_warns_once() -> None:
+    """An option with an unrecognised side warns once, naming the value."""
+    bytes_xml = PATH_401_BLOCKS.read_bytes().replace(
+        b"<quantidade>5.000000000</quantidade>",
+        b"<quantidade>5.000000000</quantidade><classeoperacao>X</classeoperacao>",
+        1,
+    )
+    _, list_messages = _read_with_warnings(bytes_xml, str_block="opcoesderiv")
+    assert ["'X'" in str_message for str_message in list_messages] == [True]
+
+
+def test_notional_ignores_the_callers_decimal_context() -> None:
+    """The product keeps every digit under a narrow caller context."""
+    with localcontext() as ctx_decimal:
+        ctx_decimal.prec = 6
+        decimal_notional = notional(
+            (Decimal("1234567"), Decimal("1.234567"), Decimal(1)), str_lado="C"
+        )
+    assert decimal_notional == Decimal("1524155.677489")
 
 
 def test_exposicao_401_future_without_notional_is_none() -> None:

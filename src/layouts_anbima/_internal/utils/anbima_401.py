@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from functools import reduce
 from typing import cast
+import warnings
 from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
     Element,
     SubElement,
@@ -422,6 +423,30 @@ def _short_notional(decimal_value: Decimal) -> Decimal:
 
 
 _DICT_FUTURE_SIGNS = {"V": _short_notional, "C": Decimal.copy_abs}
+_TUPLE_SIDE_CODES = ("C", "V", *DICT_LOAN_LEGS)
+
+
+@type_checker
+def _warn_unrecognised_side(dict_campos: dict[str, str]) -> None:
+    """Warn when ``classeoperacao`` is filled with a code that gives no side.
+
+    The notional keeps the sign as written, so a silent fallback could hand a consumer the
+    wrong sign. An empty field is a missing side, not an unrecognised one, and stays silent.
+
+    Parameters
+    ----------
+    dict_campos : dict[str, str]
+        Block fields.
+    """
+    str_raw = to_text(dict_campos.get("classeoperacao"))
+    if str_raw is None or str_raw.upper() in _TUPLE_SIDE_CODES:
+        return
+    warnings.warn(
+        f"classeoperacao {str_raw!r} is not a recognised side (C, V, D or T); "
+        "the notional keeps its sign as written",
+        UserWarning,
+        stacklevel=2,
+    )
 
 
 @type_checker
@@ -440,7 +465,13 @@ def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> 
     decimal.Decimal or None
         ``-abs(vltotalpos)`` for a short, ``abs`` for a long, as written when there is no
         side; ``None`` when absent. The manual gives ``vltotalpos`` no sign.
+
+    Warns
+    -----
+    UserWarning
+        When ``classeoperacao`` is filled with an unrecognised code (the value is kept).
     """
+    _warn_unrecognised_side(dict_campos)
     decimal_total = to_decimal(dict_campos.get("vltotalpos"), str_field="vltotalpos")
     if decimal_total is None:
         return None
@@ -464,6 +495,7 @@ def _option_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> 
     decimal.Decimal or None
         The notional, negative for a short; ``None`` when quantity or strike is absent.
     """
+    _warn_unrecognised_side(dict_campos)
     decimal_strike = to_decimal(dict_campos.get("precoexercicio"), str_field="precoexercicio")
     return notional((cls_position.quantidade, decimal_strike), str_lado=cls_position.lado)
 
