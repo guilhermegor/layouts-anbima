@@ -859,13 +859,22 @@ def _option_exposure(element_balance: Element, *, cls_position: Position) -> Dec
     decimal.Decimal or None
         The notional, negative for a short; ``None`` when quantity or strike is absent.
     """
-    str_strike = _first_text(
-        element_balance,
-        tuple_paths=("FinInstrmAttrbts/StrkPric/Val/Amt", "FinInstrmAttrbts/ExrcPric/Val/Amt"),
+    dict_strikes = {
+        str_tag: _text(element_balance, str_path=f"FinInstrmAttrbts/{str_tag}/Val/Amt")
+        for str_tag in ("StrkPric", "ExrcPric")
+    }
+    str_field = next(
+        (str_tag for str_tag, str_text in dict_strikes.items() if str_text), "StrkPric"
     )
-    decimal_size = _contract_size(element_balance) or Decimal(1)
+    decimal_size = _contract_size(element_balance)
+    if decimal_size is None:
+        decimal_size = Decimal(1)
     return notional(
-        (cls_position.quantidade, to_decimal(str_strike, str_field="StrkPric"), decimal_size),
+        (
+            cls_position.quantidade,
+            to_decimal(dict_strikes[str_field], str_field=str_field),
+            decimal_size,
+        ),
         str_lado=cls_position.lado,
     )
 
