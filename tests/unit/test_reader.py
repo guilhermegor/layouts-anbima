@@ -510,7 +510,7 @@ def test_exposicao_401_option_without_strike_is_none() -> None:
 
 
 @pytest.mark.parametrize("path_file", [PATH_401, PATH_401_BLOCKS, PATH_50])
-def test_exposicao_other_classes_equal_valor(path_file: Path) -> None:
+def test_exposicao_401_other_classes_equal_valor(path_file: Path) -> None:
     """Every position that is not a future or an option has ``exposicao == valor``.
 
     Parameters
