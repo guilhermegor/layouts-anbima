@@ -1,91 +1,117 @@
-"""Pin a data contract's columns to a source oracle — generate, never transcribe.
+"""Re-pin vendored ANBIMA XSDs from the URLs recorded in ``tests/fixtures/xsd/oracles.yaml``.
 
-Extracts the **header** of a real downloaded artifact and prints it as a Python tuple (ready to
-paste as a ``FileContract.tuple_required``), and optionally writes it verbatim as a header-only
-fixture under ``tests/fixtures/`` for the ``contract.tuple_required == oracle`` assertion.
+Run it after ``bin/check_contract_drift.py`` reports drift and the change has been reviewed: it
+downloads each named file from its registry URL, overwrites the vendored copy with the published
+bytes, untouched (fixtures are never reformatted) and sets the entry's ``pinned:`` date to today.
+Review the resulting ``git diff`` before committing, then
+re-run the reader and writer tests against the new schema.
 
-Why a tool: the whole anti-tautology point is that the contract's columns are *derived from the
-bytes the source produced*, not hand-typed to match the contract you already wrote. Run this
-against the real artifact, paste the tuple, and commit the header fixture — the fixture and the
-contract then encode two independently-produced facts that a test can compare.
-
-Operates on a **local file** (download the artifact first, then point this at it) so the tool
-needs no network and never touches the socket-blocked test path. Header-only output carries no
-data rows, so it is safe to commit even when the artifact holds personal data (CPF/CNPJ).
+The point of re-downloading instead of hand-editing is the same as for the check: the vendored
+bytes come out of the source, never out of someone's reading of it.
 
 Usage
 -----
-    python bin/pin_contract_oracle.py <artifact.csv> [--sep ';'] [--encoding utf-8-sig] \
-        [--write tests/fixtures/<source_key>__header.csv]
+    python bin/pin_contract_oracle.py <file> [<file> ...]
+    python bin/pin_contract_oracle.py --all
+
+``<file>`` is the registry's ``file:`` value, e.g. ``50/SchemaCommon.xsd``.
 """
 
 import argparse
+import datetime
+import importlib.util
 import pathlib
+import re
 import sys
+from types import ModuleType
 
 
-def read_header(path_file: pathlib.Path, *, str_sep: str, str_encoding: str) -> tuple[str, ...]:
-    """Return the first non-empty line of a delimited file as a tuple of stripped column names.
-
-    Parameters
-    ----------
-    path_file : pathlib.Path
-        The downloaded artifact (CSV / delimited text).
-    str_sep : str
-        Column delimiter.
-    str_encoding : str
-        Text encoding to decode the file with.
+def load_drift_module() -> ModuleType:
+    """Load ``check_contract_drift`` from the folder next to this file (``bin/`` is not a package).
 
     Returns
     -------
-    tuple of str
-        The header columns, in the file's own order.
+    ModuleType
+        The loaded module, which owns the registry parser, downloader and normaliser.
 
     Raises
     ------
-    ValueError
-        If the file has no non-empty line.
+    ImportError
+        If the sibling script cannot be loaded.
     """
-    with path_file.open(encoding=str_encoding) as fh:
-        for str_line in fh:
-            if str_line.strip():
-                return tuple(cell.strip() for cell in str_line.rstrip("\n").split(str_sep))
-    raise ValueError(f"no non-empty header line in {path_file}")
+    path_script = pathlib.Path(__file__).with_name("check_contract_drift.py")
+    cls_spec = importlib.util.spec_from_file_location("check_contract_drift", path_script)
+    if cls_spec is None or cls_spec.loader is None:
+        raise ImportError(f"cannot load {path_script}")
+    cls_module = importlib.util.module_from_spec(cls_spec)
+    cls_spec.loader.exec_module(cls_module)
+    return cls_module
+
+
+def set_pinned_date(str_registry: str, *, str_file: str, str_date: str) -> str:
+    """Return the registry text with one entry's ``pinned:`` value replaced.
+
+    Parameters
+    ----------
+    str_registry : str
+        The registry file's text.
+    str_file : str
+        The entry's ``file:`` value.
+    str_date : str
+        The new ``YYYY-MM-DD`` date.
+
+    Returns
+    -------
+    str
+        The updated text; unchanged when the entry has no ``pinned:`` line.
+    """
+    re_entry = re.compile(
+        rf"(- file: {re.escape(str_file)}\n(?:    (?!- ).*\n)*?    pinned: )\S+", re.MULTILINE
+    )
+    return re_entry.sub(rf"\g<1>{str_date}", str_registry)
 
 
 def main() -> int:
-    """Parse arguments, print the header tuple, and optionally write the fixture.
+    """Re-pin the named files and report what changed.
 
     Returns
     -------
     int
-        Process exit code (0 on success).
+        0 on success, 1 when a name is unknown or an entry has no URL or cannot be fetched.
     """
-    parser = argparse.ArgumentParser(description="Pin a contract's columns to a source oracle.")
-    parser.add_argument("artifact", type=pathlib.Path, help="path to the downloaded artifact")
-    parser.add_argument("--sep", default=";", help="column delimiter (default ';')")
-    parser.add_argument(
-        "--encoding", default="utf-8-sig", help="text encoding (default utf-8-sig)"
+    cls_parser = argparse.ArgumentParser(description="Re-pin vendored XSDs from their URLs.")
+    cls_parser.add_argument(
+        "files", nargs="*", help="registry file: values, e.g. 50/SchemaCommon.xsd"
     )
-    parser.add_argument(
-        "--write",
-        type=pathlib.Path,
-        default=None,
-        help="also write the header line verbatim to this fixture path",
-    )
-    args = parser.parse_args()
+    cls_parser.add_argument("--all", action="store_true", help="re-pin every registered file")
+    cls_args = cls_parser.parse_args()
 
-    tuple_header = read_header(args.artifact, str_sep=args.sep, str_encoding=args.encoding)
-    print("tuple_required = (")
-    for str_col in tuple_header:
-        print(f'    "{str_col}",')
-    print(")")
+    mod_drift = load_drift_module()
+    path_registry = pathlib.Path(mod_drift._REGISTRY_PATH)  # noqa: SLF001 -- same-folder sibling
+    str_registry = path_registry.read_text(encoding="utf-8")
+    dict_entries = {str(e["file"]): e for e in mod_drift.parse_registry(str_registry)}
+    list_wanted = sorted(dict_entries) if cls_args.all else cls_args.files
+    list_unknown = [name for name in list_wanted if name not in dict_entries]
+    if not list_wanted or list_unknown:
+        print(f"Name registered files or pass --all. Unknown: {list_unknown or 'none given'}")
+        return 1
 
-    if args.write is not None:
-        args.write.parent.mkdir(parents=True, exist_ok=True)
-        args.write.write_text(args.sep.join(tuple_header) + "\n", encoding="utf-8")
-        print(f"\nWrote header fixture: {args.write}", file=sys.stderr)
-    return 0
+    str_today = datetime.datetime.now(tz=datetime.UTC).date().isoformat()
+    int_failures = 0
+    for str_file in list_wanted:
+        dict_entry = dict_entries[str_file]
+        try:
+            bytes_new = mod_drift.fetch_upstream(dict_entry, fn_download=mod_drift.download)
+        except Exception as cls_err:  # noqa: BLE001 -- report and carry on with the other files
+            print(f"FAILED {str_file}: {type(cls_err).__name__}: {cls_err}")
+            int_failures += 1
+            continue
+        path_target = path_registry.parent / str_file
+        path_target.write_bytes(bytes_new)
+        str_registry = set_pinned_date(str_registry, str_file=str_file, str_date=str_today)
+        print(f"pinned {str_file} from {dict_entry['url']}")
+    path_registry.write_text(str_registry, encoding="utf-8")
+    return 1 if int_failures else 0
 
 
 if __name__ == "__main__":
