@@ -18,13 +18,19 @@
 <!-- slug: overview -->
 ## Visão geral
 
-Leitura do arquivo de posição da ANBIMA (XML 4.01 e 5.0) para um modelo único de posições, sem I/O
+Leitura e escrita do arquivo de posição da ANBIMA (XML 4.01 e 5.0) para um modelo único de posições, sem I/O.
+
+O arquivo de posição é um padrão de mercado da ANBIMA para trocar posições de fundos e carteiras
+administradas; não é uma obrigação regulatória enviada a um órgão.
 
 <!-- optional section: delete it when the project has no feature list -->
 <!-- slug: features -->
 ## Funcionalidades
 
-- As capacidades que importam para quem usa, uma por linha.
+- Lê o arquivo de posição 4.01 e 5.0 num modelo único (`Portfolio` e `Position`).
+- Entrega as posições num `DataFrame` do pandas, uma linha por posição.
+- Escreve uma `Portfolio` como arquivo 4.01 (`write_401`) ou 5.0 (`write_50`).
+- Valida o arquivo contra os XSDs da ANBIMA, de forma opcional.
 
 <!-- slug: documentation -->
 ## Documentação
@@ -66,8 +72,45 @@ no lugar, rode o `init` por `bash bin/poe_exec.sh init`, para que o bundle de CA
 <!-- slug: usage -->
 ### Uso
 
-Rode o projeto pelos pontos de entrada em `src/`; troque este parágrafo pelos comandos que as
-pessoas usuárias executam primeiro.
+Leia um arquivo de posição, 4.01 ou 5.0, direto num `DataFrame`: uma linha por posição, com as
+colunas da carteira e os campos de `Position`.
+
+```python
+from layouts_anbima import read_positions
+
+df_posicoes = read_positions("FD11222333000181_20261203.xml")
+```
+
+Para vários arquivos, leia um a um e junte os resultados:
+
+```python
+from pathlib import Path
+
+import pandas as pd
+
+from layouts_anbima import read_positions
+
+df_posicoes = pd.concat(
+    [read_positions(path_arquivo) for path_arquivo in sorted(Path("posicoes").glob("*.xml"))],
+    ignore_index=True,
+)
+```
+
+Com `validate=True` o arquivo é validado contra o XSD da ANBIMA antes da leitura. Isso exige o
+extra `xsd` (`pip install 'layouts-anbima[xsd]'`, que traz o `lxml`) e `schema_dir`, a pasta com
+os XSDs oficiais, que o pacote não distribui: `sPosicao_401.xsd` para a 4.01 e
+`SchemaPosicaoAtivos_v2.xsd` (com `SchemaCommon.xsd`, `head.001.001.01.xsd`,
+`semt.003.001.04_BR.xsd` e `SchemaBalanceForSubAccountBrazil.xsd`) para a 5.0. Baixe-os na página
+de Serviços Fiduciários da ANBIMA: https://www.anbima.com.br/pt_br/representar/foruns-de-representacao/servicos-fiduciarios/servicos-fiduciarios.htm
+
+```python
+df_posicoes = read_positions(
+    "FD11222333000181_20261203.xml", validate=True, schema_dir="xsd/5.0"
+)
+```
+
+Para escrever, use `read_portfolios` e `write_401` ou `write_50`; veja os exemplos na
+[documentação](https://guilhermegor.github.io/layouts-anbima/).
 
 <!-- slug: project-structure -->
 ## Estrutura do projeto

@@ -27,8 +27,9 @@ conhece. Um XML malformado levanta `xml.etree.ElementTree.ParseError`; um caminh
 **Validação opcional contra o XSD.** Com `validate=True`, o arquivo é validado antes da
 leitura; cada erro cita o elemento e a linha. Exige o extra `xsd` (`pip install
 'layouts-anbima[xsd]'`, que traz o `lxml`) e `schema_dir`, a pasta com os XSDs oficiais da
-ANBIMA, que o pacote não distribui: `sPosicao_401.xsd` para a 4.01 e `SchemaPosicaoAtivos.xsd`
-(com `head.001.001.01.xsd`, `semt.003.001.04.xsd` e `SchemaBalanceForSubAccountBrazil.xsd`)
+ANBIMA, que o pacote não distribui: `sPosicao_401.xsd` para a 4.01 e `SchemaPosicaoAtivos_v2.xsd`
+(raiz `GalgoAssBalStmt`, com `SchemaCommon.xsd`, `head.001.001.01.xsd`, `semt.003.001.04_BR.xsd` e
+`SchemaBalanceForSubAccountBrazil.xsd`)
 para a 5.0, baixados da página Serviços Fiduciários da ANBIMA. Sem `lxml`, levanta
 `ImportError`; o parser não resolve entidades nem acessa a rede.
 
@@ -76,26 +77,43 @@ os campos que o modelo guarda (nome do administrador, custodiante etc. não volt
 
 ### `write_50(cls_portfolio: Portfolio) -> bytes`
 
-Escreve uma carteira como arquivo de posição ANBIMA 5.0: um extrato ISO 20022
-`semt.003.001.04` dentro do cabeçalho `head.001.001.01`, com namespaces e cabeçalho preenchidos
-pela carteira (`cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` e saem só quando existem).
-Cada posição vira um `BalForSubAcct`. Devolve o documento XML em UTF-8.
+Escreve uma carteira como arquivo de posição ANBIMA 5.0, no layout que o validador da ANBIMA
+(Galgo) aplica: o envelope `GalgoAssBalStmt` (`GalgoHdr` e `BsnsMsg`) com o cabeçalho
+`head.001.001.01` e o extrato ISO 20022 `semt.003.001.04`, mais a extensão
+`BalanceForSubAccountBrazil` no seu próprio namespace. Cada posição vira um `BalForSubAcct`.
+Devolve o documento XML em UTF-8.
 
-- `lado` vira `ShrtLngInd` pelo inverso de `DICT_SIDES` (`C` é `LONG`, `V` é `SHRT`); `D` (só na
-  4.01) levanta `ValueError`.
+- O cabeçalho do fundo exige `cnpj`, `patrimonio_liquido` e `valor_cota` (não nulo e diferente de
+  zero); sem eles levanta `ValueError`. A quantidade de cotas do cabeçalho é o patrimônio líquido
+  dividido pelo valor da cota. `cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` (vazios
+  quando ausentes); `cnpj_gestor` também vira `AcctSvcr`.
+- `lado` vira `ShrtLngInd` pelo inverso de `DICT_SIDES` (`C` é `LONG`, `V` é `SHOR`); `D` (doador,
+  só na 4.01) mantém o ativo e sai `LONG`; qualquer outro valor levanta `ValueError`.
 - `valor` é escrito em `HldgVal/Amt` pelo valor absoluto, e `Sgn` é `false` quando `valor` é
   negativo. O sinal vem de `valor`, nunca de `lado`.
+- Valores financeiros (`valor`, `preco_unitario`, `valor_cota`, `patrimonio_liquido`,
+  `valor_nominal`) saem com no máximo 5 casas decimais, cortadas sem arredondar (`ROUND_DOWN`), e
+  com no máximo 13 dígitos inteiros; acima disso levanta `ValueError` (limites do Q&A 5.0 da
+  ANBIMA). `quantidade` sai como está. `valor_nominal` vira `FaceAmt` só quando a posição não
+  tem `quantidade` (`Unit` e `FaceAmt` são alternativas).
 - A prioridade de identificação (`TUPLE_CODE_PRIORITY`) é a mesma constante que a leitura usa; um
   `codigo` sem id correspondente em `campos` sai sob o primeiro tipo dela.
-- Os `Position.campos` de uma posição lida de um arquivo 5.0 são escritos como estão e prevalecem
-  (exceto `valor` e `lado`, que sempre mandam); os campos normalizados preenchem só o que
-  `campos` não traz. Uma posição vinda da 4.01 é escrita só pelos campos normalizados.
-- Uma folha repetida em `campos` (`caminho#2`) volta como folha repetida sob o mesmo pai; a
-  estrutura original de grupos repetidos não é reconstruída, e o arquivo ainda não é garantido
-  válido pelo XSD (#7).
+- Os `Position.campos` de uma posição lida de um arquivo 5.0 são reproduzidos na ordem em que
+  foram lidos, e os grupos repetidos (`PricDtls`, `BalBrkdwn`...) são reconstruídos: uma folha já
+  preenchida no grupo aberto inicia uma nova ocorrência do grupo repetível mais próximo. Eles
+  prevalecem sobre os campos normalizados, exceto `valor` e `lado`, que sempre mandam; os campos
+  normalizados preenchem só o que `campos` não traz. Uma posição vinda da 4.01 é escrita só pelos
+  campos normalizados.
+- Para as duas amostras oficiais de 5.0 da ANBIMA, `read_portfolios` seguido de `write_50` passa
+  no XSD `SchemaPosicaoAtivos_v2.xsd`.
+
+Limites conhecidos: os OthrId lidos (`Sfx`, `Tp/Cd` ou `Tp/Prtry`) saem todos como `Tp/Prtry`, e
+os dados da custódia de cada `SubAcctDtls` (`SfkpgAcct`) são os do próprio fundo, pois o modelo não
+os guarda. A regra de negócio que compara o somatório dos ativos com o patrimônio líquido fica com
+o validador da ANBIMA.
 
 Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolios` devolve a mesma
-`Portfolio`. `cnpj_administrador` e `cnpj_gestor` não voltam (a leitura não os preenche).
+`Portfolio`, exceto `cnpj_administrador`, que a leitura não preenche.
 
 ---
 

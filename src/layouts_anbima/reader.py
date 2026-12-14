@@ -25,7 +25,7 @@ Source = str | Path | bytes | BufferedIOBase
 
 _TUPLE_LAYOUTS = (
     (is_401, read_401, "sPosicao_401.xsd"),
-    (is_50, read_50, "SchemaPosicaoAtivos.xsd"),
+    (is_50, read_50, "SchemaPosicaoAtivos_v2.xsd"),
 )
 
 
@@ -46,7 +46,8 @@ def read_portfolios(
         ``xsd`` extra (``lxml``) and ``schema_dir``.
     schema_dir : str or pathlib.Path, optional
         Folder holding the XSDs downloaded from ANBIMA: ``sPosicao_401.xsd`` for 4.01, and
-        ``SchemaPosicaoAtivos.xsd`` with the schemas it imports for 5.0. They are not shipped
+        ``SchemaPosicaoAtivos_v2.xsd`` (root ``GalgoAssBalStmt``) with the schemas it imports
+        for 5.0. They are not shipped
         with the package. Required when ``validate`` is true.
 
     Returns

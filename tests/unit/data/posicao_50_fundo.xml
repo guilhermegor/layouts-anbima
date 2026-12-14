@@ -72,7 +72,7 @@
           </doc:FinInstrmId>
           <doc:FinInstrmAttrbts><doc:XpryDt>2027-01-04</doc:XpryDt></doc:FinInstrmAttrbts>
           <doc:AggtBal>
-            <doc:ShrtLngInd>SHRT</doc:ShrtLngInd>
+            <doc:ShrtLngInd>SHOR</doc:ShrtLngInd>
             <doc:Qty><doc:Qty><doc:Qty><doc:Unit>10</doc:Unit></doc:Qty></doc:Qty></doc:Qty>
           </doc:AggtBal>
           <doc:AcctBaseCcyAmts><doc:HldgVal><doc:Amt Ccy="BRL">1500.00</doc:Amt><doc:Sgn>false</doc:Sgn></doc:HldgVal></doc:AcctBaseCcyAmts>

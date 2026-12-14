@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from xml.etree.ElementTree import tostring  # noqa: S405 -- serialising only; parsing is defusedxml
 
-from layouts_anbima._internal.utils.anbima_50 import build_50_root
+from layouts_anbima._internal.utils.anbima_50_writer import build_50_root
 from layouts_anbima._internal.utils.anbima_401 import build_401_root
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio
@@ -50,7 +50,7 @@ def write_50(cls_portfolio: Portfolio) -> bytes:
 
     The statement is wrapped in the ``head.001.001.01`` business application header, filled from
     the portfolio, with one ``BalForSubAcct`` per position. ``lado`` becomes ``ShrtLngInd``
-    (``C`` is ``LONG``, ``V`` is ``SHRT``) and ``valor`` is written as its absolute value in
+    (``C`` is ``LONG``, ``V`` is ``SHOR``) and ``valor`` is written as its absolute value in
     ``HldgVal/Amt``, with ``Sgn`` ``false`` when ``valor`` is negative. The raw
     ``Position.campos`` of a position read from a 5.0 file are written as they are, and the
     normalised fields fill what ``campos`` lacks. A position from a 4.01 file is written from
