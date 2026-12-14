@@ -1,7 +1,7 @@
 # AGENTS.md — `_internal/config/`
 
 `config/` is the home of **every private structural declaration** — the shapes and
-interfaces the library conforms to. It holds three sub-packages, all under `_internal/`
+interfaces the library conforms to. It holds two sub-packages, all under `_internal/`
 (they ship inside the wheel but are **not part of the public API** — consumers import the
 library's core, never `_internal`):
 
@@ -12,8 +12,8 @@ library's core, never `_internal`):
 
 The organising split is **declaration vs machinery**: `config/` answers "*what shape /
 interface must this conform to?*"; `_internal/utils/` answers "*how is it done?*" (the engines:
-`typing/`). A `ports/` ABC is a behavioural contract rather than a
-pure data declaration, but it still declares a *contract to conform to*, so it lives here here, **not** in `utils/`.
+`typing/`). A `ports/` ABC is a behavioural contract rather than a pure data declaration, but it
+still declares a *contract to conform to*, so it lives here, **not** in `utils/`.
 
 ⚠️ `ports/` and `schemas/` are an **opt-in tier** — a single-purpose library should carry
 **neither** (an interface with one implementation is over-abstraction). This starter ships a
@@ -48,16 +48,6 @@ operation as a port here; the concrete classes are the adapters.
 `ExamplePort` is a reference — copy `example_port.py` per real shared operation and delete the
 example once your own ports exist. Drop this whole sub-package if the library has no
 macro-sections sharing a behavioural contract.
-
-## `schemas/` vs `contracts/` — the boundary people get wrong
-
-If you add `schemas/` (opt-in), keep the distinction sharp: a **schema** is a Pydantic model
-that mirrors an external **standard** (e.g. the submission XML your library emits) — **schema ↔
-structured document**. A **`FileContract`** describes a flat **tabular dump** an ingestion
-reader consumes (an open-data CSV of the *same* standard) — **`FileContract` ↔ flat table**. So a
-reader that consumes a *different artifact* of a standard your schema already models declares its
-**own `FileContract`**; it does **not** reuse the schema. Same domain, two artifacts, two
-declarations — both living here under `config/`.
 
 ## Consumer-built models still live in `schemas/`
 

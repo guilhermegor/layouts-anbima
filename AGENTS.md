@@ -15,6 +15,11 @@ BlueprintX skeleton and live in `.claude/CLAUDE.md` (single source:
 loads it on its own, other agents must be told to. This file keeps only what is
 specific to this skeleton.
 
+⚠️ The shared boundary rule 1 (the seam knows the vendor) has one tier-specific twist here:
+a caller imports the seam **package-qualified** —
+`from <project_name>._internal.utils.br_identifiers import …` — never a bare
+`from utils…`, which resolves only by accident of `sys.path` and breaks once the wheel is
+installed.
 
 ## What this template is
 
@@ -46,7 +51,7 @@ tests/
 `<project_name>._internal` is vendored support code: it ships inside the wheel (so imports
 resolve after `pip install`), but the leading underscore marks it off-limits — keep it out
 of your public `__all__`. The internal imports are package-qualified
-(`from <project_name>._internal.utils.dtypes import …`).
+(`from <project_name>._internal.utils.anbima_reader import …`).
 
 **Consumer-built schema models stay in `_internal/config/schemas/`.** When the models are the
 library's product (consumers construct them), the file location is still an implementation
@@ -148,5 +153,4 @@ summary: run `poe enable_pages` once afterwards.
 - Keep `src/<project_name>/` as the importable package root; grow the public API there.
 - Add sub-packages as the project grows — do not dump everything into one module.
 - Mirror the test folder hierarchy to match the package structure.
-- Drop `_internal/config/contracts` (and the pandas deps) if the library never reads
-  tabular inputs.
+- Drop `_internal/config/ports` if no two macro-sections share an operation.

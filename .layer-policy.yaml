@@ -3,8 +3,7 @@ first_party_extra:
 
 annotation_only:
   pandas: >-
-    Annotation only. Build a frame with utils.frames.from_cursor; read one with
-    utils.tabular_reader.read_table / read_query (they enforce a FileContract + dtypes).
+    Annotation only outside the seam layer; frames are built in utils.anbima_reader.
 
 src_prefix_depth: 2
 src_prefix_marker: _internal
@@ -15,10 +14,8 @@ layers:
 
   utils:
     allow:
-      pandas: "the seam layer owns the pandas surface (frames, dtypes, tabular_reader)"
+      pandas: "the seam layer owns the pandas surface (utils.anbima_reader builds the position frames)"
       win32com: "Outlook COM automation, wrapped by utils.ms_office.outlook_gateway (Windows only)"
-      requests: "HTTP transport, wrapped by utils.http_downloader"
-      urllib3: "retry/backoff policy used by the download seam"
       lxml: "optional xsd extra: XSD validation, imported lazily by utils.anbima_reader.validate_xml"
       defusedxml: "hardened XML parsing at the ingestion trust boundary"
       beartype: "runtime type-checking engine behind utils.typing"
