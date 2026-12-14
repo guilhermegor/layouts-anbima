@@ -41,6 +41,7 @@ STR_REPORT_TAG = "SctiesBalAcctgRpt"
 STR_VERSION = "5.0"
 STR_LEVEL_1_TABLE = "TABELA NIVEL 1"
 STR_POSITION_PRICE_TYPE = "MRKT"
+TUPLE_PRICE_PREFERENCE = (STR_POSITION_PRICE_TYPE, "INDC")
 TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTRATO BTC")
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
 TUPLE_FALSE_BOOLEANS = ("false", "0")
@@ -748,6 +749,7 @@ def _read_position(element_balance: Element) -> Position:
     str_bloco = _level_1(dict_ids, str_label=str_isin or next(iter(dict_ids.values()), "?"))
     str_quantidade = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/Unit")
     str_nominal = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/FaceAmt")
+    str_tipo_preco, str_preco = _position_price(_price_entries(element_balance))
     str_date_tag, str_vencimento = next(
         (
             (str_path.rpartition("/")[2], str_text)
@@ -764,11 +766,16 @@ def _read_position(element_balance: Element) -> Position:
         cnpj=to_cnpj(dict_ids.get("CNPJ")),
         quantidade=to_decimal(str_quantidade, str_field="AggtBal/Qty/Unit"),
         valor_nominal=to_decimal(str_nominal, str_field="AggtBal/Qty/FaceAmt"),
-        preco_unitario=to_decimal(_market_price(element_balance), str_field="PricDtls"),
+        preco_unitario=to_decimal(str_preco, str_field="PricDtls"),
+        tipo_preco=str_tipo_preco,
         valor=_signed_amount(element_balance, str_path="AcctBaseCcyAmts/HldgVal"),
         lado=DICT_SIDES.get(_text(element_balance, str_path="AggtBal/ShrtLngInd") or ""),
         vencimento=to_date(str_vencimento, str_field=str_date_tag),
-        campos={**_leaf_fields(element_balance), **_currencies(element_balance)},
+        campos={
+            **_leaf_fields(element_balance),
+            **_typed_prices(element_balance),
+            **_currencies(element_balance),
+        },
     )
     fn_exposure = _DICT_EXPOSURE_RULES.get(str_bloco, _valor_exposure)
     return replace(cls_position, exposicao=fn_exposure(element_balance, cls_position=cls_position))
@@ -865,8 +872,8 @@ _DICT_EXPOSURE_RULES = {"FUTU": _future_exposure, "OPTN": _option_exposure}
 
 
 @type_checker
-def _market_element(element_balance: Element) -> Element | None:
-    """Return the position's ``PricDtls`` entry with ``Tp/Cd`` ``MRKT``.
+def _price_entries(element_balance: Element) -> dict[str, Element]:
+    """Return the position's ``PricDtls`` entries by their ``Tp/Cd`` price type.
 
     Parameters
     ----------
@@ -875,39 +882,49 @@ def _market_element(element_balance: Element) -> Element | None:
 
     Returns
     -------
-    xml.etree.ElementTree.Element or None
-        The entry; ``None`` when there is none, never another type's.
+    dict[str, xml.etree.ElementTree.Element]
+        The first entry of each type (the entries are reversed into the dict so an earlier one
+        overwrites a later one); an entry without a type is left out.
+    """
+    list_typed = [
+        (str_type, element_price)
+        for element_price in element_balance.findall("./{*}PricDtls")
+        if (str_type := _text(element_price, str_path="Tp/Cd")) is not None
+    ]
+    return dict(reversed(list_typed))
+
+
+@type_checker
+def _position_price(dict_entries: dict[str, Element]) -> tuple[str | None, str | None]:
+    """Pick the unit price of the position: ``MRKT``, else ``INDC``.
+
+    Parameters
+    ----------
+    dict_entries : dict[str, xml.etree.ElementTree.Element]
+        ``PricDtls`` entries by price type.
+
+    Returns
+    -------
+    tuple of (str or None, str or None)
+        The price type and its amount text; ``(None, None)`` when neither type carries an
+        amount. ``OFFR``, ``BIDE`` and the like never become the position's price.
     """
     return next(
         (
-            element_price
-            for element_price in element_balance.findall("./{*}PricDtls")
-            if _text(element_price, str_path="Tp/Cd") == STR_POSITION_PRICE_TYPE
+            (str_type, str_amount)
+            for str_type in TUPLE_PRICE_PREFERENCE
+            if (str_amount := _text(dict_entries.get(str_type), str_path="Val/Amt")) is not None
         ),
-        None,
+        (None, None),
     )
 
 
 @type_checker
-def _market_price(element_balance: Element) -> str | None:
-    """Return the amount of the position's ``MRKT`` ``PricDtls`` entry.
+def _typed_prices(element_balance: Element) -> dict[str, str]:
+    """Return every priced ``PricDtls`` amount by its price type, for ``campos``.
 
-    Parameters
-    ----------
-    element_balance : xml.etree.ElementTree.Element
-        A ``BalForSubAcct`` element.
-
-    Returns
-    -------
-    str or None
-        The amount text, or ``None``.
-    """
-    return _text(_market_element(element_balance), str_path="Val/Amt")
-
-
-@type_checker
-def _currencies(element_balance: Element) -> dict[str, str]:
-    """Return the ``Ccy`` of the market price and of the holding value, when present.
+    The price that is not ``preco_unitario`` (``OFFR``, ``BIDE``...) stays reachable by type
+    instead of by its position among the repeated ``PricDtls``.
 
     Parameters
     ----------
@@ -917,23 +934,59 @@ def _currencies(element_balance: Element) -> dict[str, str]:
     Returns
     -------
     dict[str, str]
-        ``PricDtls[MRKT]/Val/Amt@Ccy`` and ``AcctBaseCcyAmts/HldgVal/Amt@Ccy``, for ``campos``.
+        ``PricDtls[T]/Val/Amt`` and, when the amount has one, ``PricDtls[T]/Val/Amt@Ccy``.
     """
-    list_pairs = [
-        (
-            "PricDtls[MRKT]/Val/Amt@Ccy",
-            _find(_market_element(element_balance), str_path="Val/Amt"),
-        ),
-        (
-            "AcctBaseCcyAmts/HldgVal/Amt@Ccy",
-            _find(element_balance, str_path="AcctBaseCcyAmts/HldgVal/Amt"),
-        ),
-    ]
-    return {
-        str_key: element_amount.attrib["Ccy"]
-        for str_key, element_amount in list_pairs
-        if element_amount is not None and "Ccy" in element_amount.attrib
+    dict_fields: dict[str, str] = {}
+    for str_type, element_price in _price_entries(element_balance).items():
+        dict_fields.update(_amount_fields(str_type=str_type, element_price=element_price))
+    return dict_fields
+
+
+@type_checker
+def _amount_fields(*, str_type: str, element_price: Element) -> dict[str, str]:
+    """Return the ``campos`` entries of one ``PricDtls``: its amount and the amount's currency.
+
+    Parameters
+    ----------
+    str_type : str
+        The entry's price type.
+    element_price : xml.etree.ElementTree.Element
+        A ``PricDtls`` element.
+
+    Returns
+    -------
+    dict[str, str]
+        ``PricDtls[T]/Val/Amt`` and ``PricDtls[T]/Val/Amt@Ccy`` when it has a currency; empty
+        when the entry carries no amount.
+    """
+    str_amount = _text(element_price, str_path="Val/Amt")
+    if str_amount is None:
+        return {}
+    str_path = f"PricDtls[{str_type}]/Val/Amt"
+    dict_attrib = getattr(_find(element_price, str_path="Val/Amt"), "attrib", {})
+    return {str_path: str_amount} | {
+        f"{str_path}@Ccy": str_ccy for str_ccy in (dict_attrib.get("Ccy"),) if str_ccy
     }
+
+
+@type_checker
+def _currencies(element_balance: Element) -> dict[str, str]:
+    """Return the ``Ccy`` of the holding value, when present.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+
+    Returns
+    -------
+    dict[str, str]
+        ``AcctBaseCcyAmts/HldgVal/Amt@Ccy``, for ``campos``.
+    """
+    element_amount = _find(element_balance, str_path="AcctBaseCcyAmts/HldgVal/Amt")
+    if element_amount is None or "Ccy" not in element_amount.attrib:
+        return {}
+    return {"AcctBaseCcyAmts/HldgVal/Amt@Ccy": element_amount.attrib["Ccy"]}
 
 
 @type_checker

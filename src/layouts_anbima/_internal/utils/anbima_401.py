@@ -68,6 +68,8 @@ class BlockMap(metaclass=TypeChecker):
         Field holding the related CNPJ (issuer, invested fund or counterparty).
     str_vencimento : str or None
         Maturity (or exercise) date field.
+    str_preco_compra : str or None
+        Purchase (or operation) unit-price field, read as ``OFFR`` when ``str_preco`` is blank.
     """
 
     str_tipo: str
@@ -77,14 +79,22 @@ class BlockMap(metaclass=TypeChecker):
     tuple_valor: tuple[str, ...] = ()
     str_cnpj: str | None = None
     str_vencimento: str | None = "dtvencimento"
+    str_preco_compra: str | None = None
 
 
+DICT_LOAN_LEGS = {"D": "doador", "T": "tomador"}
+_DICT_LEG_CODES = {str_leg: str_code for str_code, str_leg in DICT_LOAN_LEGS.items()}
 _TUPLE_SECURITY_QTY = ("qtdisponivel", "qtgarantia")
 _TUPLE_SECURITY_VALUE = ("valorfindisp", "valorfinemgar")
 
 DICT_BLOCKS: dict[str, BlockMap] = {
     "titpublico": BlockMap(
-        "GOVE", ("codativo",), _TUPLE_SECURITY_QTY, "puposicao", _TUPLE_SECURITY_VALUE
+        "GOVE",
+        ("codativo",),
+        _TUPLE_SECURITY_QTY,
+        "puposicao",
+        _TUPLE_SECURITY_VALUE,
+        str_preco_compra="pucompra",
     ),
     "titprivado": BlockMap(
         "CORP",
@@ -93,9 +103,16 @@ DICT_BLOCKS: dict[str, BlockMap] = {
         "puposicao",
         _TUPLE_SECURITY_VALUE,
         "cnpjemissor",
+        str_preco_compra="pucompra",
     ),
     "debenture": BlockMap(
-        "DEBE", ("coddeb",), _TUPLE_SECURITY_QTY, "puposicao", _TUPLE_SECURITY_VALUE, "cnpjemissor"
+        "DEBE",
+        ("coddeb",),
+        _TUPLE_SECURITY_QTY,
+        "puposicao",
+        _TUPLE_SECURITY_VALUE,
+        "cnpjemissor",
+        str_preco_compra="pucompra",
     ),
     "acoes": BlockMap(
         "EQUI", ("codativo",), _TUPLE_SECURITY_QTY, "puposicao", _TUPLE_SECURITY_VALUE, None, None
@@ -113,7 +130,9 @@ DICT_BLOCKS: dict[str, BlockMap] = {
         "OPTN", ("codoper",), ("quantidade",), "puposicao", ("valorfinanceiro",)
     ),
     "termorv": BlockMap("FWRD", ("ativo",), ("quantidade",), "puposicao", ("valorfinanceiro",)),
-    "termorf": BlockMap("FWRD", (), ("qtd",), "puposicao", ("valorfinanceiro",)),
+    "termorf": BlockMap(
+        "FWRD", (), ("qtd",), "puposicao", ("valorfinanceiro",), str_preco_compra="puoperacao"
+    ),
     "forwardsmoedas": BlockMap("FWRD", (), (), None, ("valorfinanceiro",)),
     "futuros": BlockMap("FUTU", ("ativo", "serie"), ("quantidade",), None, ("vlajuste",)),
     "swap": BlockMap("SWAP", (), (), None, (), "cnpjcontraparte"),
@@ -317,9 +336,15 @@ def _read_position(element_block: Element) -> Position:
     cls_map = DICT_BLOCKS[element_block.tag]
     dict_campos = _leaf_fields(element_block)
     decimal_quantidade = _sum(dict_campos, tuple_fields=cls_map.tuple_quantidade)
-    decimal_preco = _optional_decimal(dict_campos, str_field=cls_map.str_preco)
+    decimal_preco, str_tipo_preco = _unit_price(dict_campos, cls_map=cls_map)
     str_cnpj = to_cnpj(dict_campos.get(cls_map.str_cnpj or ""))
     fn_valor = _DICT_VALUE_RULES.get(element_block.tag, _summed_value)
+    decimal_valor = fn_valor(
+        dict_campos, cls_map=cls_map, tuple_qty_price=(decimal_quantidade, decimal_preco)
+    )
+    str_lado, str_ponta = _side(
+        dict_campos.get("classeoperacao"), tuple_signed=(decimal_quantidade, decimal_valor)
+    )
     cls_position = Position(
         tipo=cls_map.str_tipo,
         bloco=element_block.tag,
@@ -330,10 +355,10 @@ def _read_position(element_block: Element) -> Position:
         cnpj=str_cnpj,
         quantidade=decimal_quantidade,
         preco_unitario=decimal_preco,
-        valor=fn_valor(
-            dict_campos, cls_map=cls_map, tuple_qty_price=(decimal_quantidade, decimal_preco)
-        ),
-        lado=_side(dict_campos.get("classeoperacao")),
+        valor=decimal_valor,
+        lado=str_lado,
+        tipo_preco=str_tipo_preco,
+        ponta_emprestimo=str_ponta,
         vencimento=to_date(
             dict_campos.get(cls_map.str_vencimento or ""), str_field=cls_map.str_vencimento or ""
         ),
@@ -559,20 +584,83 @@ def _join(dict_campos: dict[str, str], *, tuple_fields: tuple[str, ...]) -> str 
 
 
 @type_checker
-def _side(str_classe: str | None) -> str | None:
-    """Return ``C`` (long) or ``V`` (short) from ``classeoperacao``.
+def _unit_price(
+    dict_campos: dict[str, str], *, cls_map: BlockMap
+) -> tuple[Decimal | None, str | None]:
+    """Return the unit price of a block and its 5.0 price type.
+
+    ``puposicao`` is the position's own PU (``MRKT``); the purchase / operation PU (``pucompra``,
+    ``puoperacao``) is ``OFFR`` and stands in only when ``puposicao`` is blank. The other PU
+    fields (``puemissao``, ``puvencimento``...) are not a position price and stay in ``campos``.
+
+    Parameters
+    ----------
+    dict_campos : dict[str, str]
+        Block fields.
+    cls_map : BlockMap
+        The block's map.
+
+    Returns
+    -------
+    tuple of (decimal.Decimal or None, str or None)
+        The price and its type; ``(None, None)`` when the block gives none.
+    """
+    tuple_candidates = ((cls_map.str_preco, "MRKT"), (cls_map.str_preco_compra, "OFFR"))
+    return next(
+        (
+            (decimal_price, str_type)
+            for str_field, str_type in tuple_candidates
+            if (decimal_price := _optional_decimal(dict_campos, str_field=str_field)) is not None
+        ),
+        (None, None),
+    )
+
+
+@type_checker
+def _borrower_side(tuple_signed: tuple[Decimal | None, ...]) -> str | None:
+    """Return ``C`` (held) or ``V`` (sold) for a borrower from the signs the source gives.
+
+    Parameters
+    ----------
+    tuple_signed : tuple of (decimal.Decimal or None)
+        Quantity and value of the position; ``None`` and zero say nothing.
+
+    Returns
+    -------
+    str or None
+        ``V`` when every informative amount is negative, ``C`` when every one is positive;
+        ``None`` when there is none or they disagree.
+    """
+    set_held = {decimal_value > 0 for decimal_value in tuple_signed if decimal_value}
+    return {frozenset({True}): "C", frozenset({False}): "V"}.get(frozenset(set_held))
+
+
+@type_checker
+def _side(
+    str_classe: str | None, *, tuple_signed: tuple[Decimal | None, ...]
+) -> tuple[str | None, str | None]:
+    """Return the side (``C`` long, ``V`` short) and the loan leg of a ``classeoperacao``.
+
+    ``C`` and ``V`` pass through. ``D`` (lender, doador) is ``C`` by our interpretation: the 5.0
+    manual (Anexo VIII) is silent on the lender. ``T`` (borrower, tomador) is ``V`` when the
+    source position is sold (negative quantity or value) and ``C`` when held; ``None`` when the
+    source cannot tell. Any other code (``A`` of ``termorf``) has no side and stays in ``campos``.
 
     Parameters
     ----------
     str_classe : str or None
         The ``classeoperacao`` field.
+    tuple_signed : tuple of (decimal.Decimal or None)
+        Quantity and value of the position, to tell a borrower's held from sold.
 
     Returns
     -------
-    str or None
-        Upper-cased side; ``None`` when absent.
+    tuple of (str or None, str or None)
+        ``(lado, ponta_emprestimo)``.
     """
-    return (to_text(str_classe) or "").upper() or None
+    str_code = (to_text(str_classe) or "").upper()
+    dict_sides = {"C": "C", "V": "V", "D": "C", "T": _borrower_side(tuple_signed)}
+    return dict_sides.get(str_code), DICT_LOAN_LEGS.get(str_code)
 
 
 @type_checker
@@ -841,14 +929,56 @@ def _derived_fields(cls_position: Position, *, cls_map: BlockMap) -> dict[str | 
     """
     return {
         "isin": cls_position.isin,
-        "classeoperacao": cls_position.lado,
+        "classeoperacao": _class_code(cls_position),
         cls_map.str_cnpj: cls_position.cnpj,
-        cls_map.str_preco: cls_position.preco_unitario,
+        _price_field(cls_position, cls_map=cls_map): cls_position.preco_unitario,
         cls_map.str_vencimento: cls_position.vencimento,
         _sole(cls_map.tuple_codigo): cls_position.codigo,
         _first(cls_map.tuple_quantidade): cls_position.quantidade,
         _first(cls_map.tuple_valor): cls_position.valor,
     }
+
+
+@type_checker
+def _class_code(cls_position: Position) -> str | None:
+    """Return the ``classeoperacao`` of a position: its loan leg (``D``/``T``) or its side.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    str or None
+        ``D`` (doador), ``T`` (tomador) or ``lado``; ``None`` when there is none.
+    """
+    str_leg = cls_position.ponta_emprestimo
+    return _DICT_LEG_CODES.get(str_leg or "", cls_position.lado)
+
+
+@type_checker
+def _price_field(cls_position: Position, *, cls_map: BlockMap) -> str | None:
+    """Return the block field that holds ``preco_unitario``, by ``tipo_preco``.
+
+    Only ``OFFR`` has a field of its own in 4.01 (``pucompra``, ``puoperacao``); every other
+    type is written to the position PU, ``puposicao``.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+    cls_map : BlockMap
+        Its block map.
+
+    Returns
+    -------
+    str or None
+        The field name; ``None`` when the block has no price field.
+    """
+    if cls_position.tipo_preco == "OFFR" and cls_map.str_preco_compra:
+        return cls_map.str_preco_compra
+    return cls_map.str_preco
 
 
 @type_checker

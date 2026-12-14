@@ -528,15 +528,22 @@ def test_write_50_writes_the_side_through_the_inverse_of_dict_sides(
     assert f"<doc:ShrtLngInd>{str_side}</doc:ShrtLngInd>" in _xml_50(cls_position=cls_position)
 
 
-def test_write_50_rejects_a_side_the_layout_does_not_have() -> None:
-    """A side other than ``C``, ``V`` and ``D`` has no ``ShrtLngInd``."""
+@pytest.mark.parametrize("str_lado", ["X", "D"])
+def test_write_50_rejects_a_side_the_layout_does_not_have(*, str_lado: str) -> None:
+    """A side other than ``C`` and ``V`` has no ``ShrtLngInd``; ``D`` is a leg, not a side.
+
+    Parameters
+    ----------
+    str_lado : str
+        A side the layout does not have.
+    """
     with pytest.raises(ValueError, match="lado"):
-        _xml_50(cls_position=Position(tipo="LOAN", bloco="LOAN", lado="X"))
+        _xml_50(cls_position=Position(tipo="LOAN", bloco="LOAN", lado=str_lado))
 
 
 def test_write_50_writes_a_lender_as_long() -> None:
-    """``D`` (doado, 4.01 only): the lender keeps the asset, so it is ``LONG``."""
-    cls_position = Position(tipo="LOAN", bloco="LOAN", lado="D")
+    """The lender (``doador``, 4.01 ``D``) keeps a claim on the asset, so it is ``LONG``."""
+    cls_position = Position(tipo="LOAN", bloco="LOAN", ponta_emprestimo="doador")
     assert "<doc:ShrtLngInd>LONG</doc:ShrtLngInd>" in _xml_50(cls_position=cls_position)
 
 

@@ -3,7 +3,12 @@
 from importlib.metadata import PackageNotFoundError, version
 
 from layouts_anbima.portfolio import Portfolio
-from layouts_anbima.position import TUPLE_DERIVATIVE_TYPES, Position
+from layouts_anbima.position import (
+    TUPLE_DERIVATIVE_TYPES,
+    TUPLE_LOAN_LEGS,
+    TUPLE_PRICE_TYPES,
+    Position,
+)
 from layouts_anbima.reader import Source, positions_frame, read_portfolios, read_positions
 from layouts_anbima.writer import write_50, write_401
 
@@ -23,6 +28,8 @@ __all__ = [
     "read_positions",
     "Source",
     "TUPLE_DERIVATIVE_TYPES",
+    "TUPLE_LOAN_LEGS",
+    "TUPLE_PRICE_TYPES",
     "write_401",
     "write_50",
 ]

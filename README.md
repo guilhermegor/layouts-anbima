@@ -29,6 +29,7 @@ administradas; não é uma obrigação regulatória enviada a um órgão.
 
 - Lê o arquivo de posição 4.01 e 5.0 num modelo único (`Portfolio` e `Position`).
 - Entrega as posições num `DataFrame` do pandas, uma linha por posição.
+- Normaliza o preço (`tipo_preco`: `MRKT`, `INDC`, `OFFR`, `BIDE`) e o lado (`lado`: `C` ou `V`) nas duas versões.
 - Escreve uma `Portfolio` como arquivo 4.01 (`write_401`) ou 5.0 (`write_50`).
 - Valida o arquivo contra os XSDs da ANBIMA, de forma opcional.
 
