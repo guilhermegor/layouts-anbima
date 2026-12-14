@@ -16,7 +16,6 @@ layers:
   utils:
     allow:
       pandas: "the seam layer owns the pandas surface (frames, dtypes, tabular_reader)"
-      purecalendars: "BR business-day calendar, wrapped by utils.dates"
       win32com: "Outlook COM automation, wrapped by utils.ms_office.outlook_gateway (Windows only)"
       requests: "HTTP transport, wrapped by utils.http_downloader"
       urllib3: "retry/backoff policy used by the download seam"
@@ -24,7 +23,6 @@ layers:
       defusedxml: "hardened XML parsing at the ingestion trust boundary"
       beartype: "runtime type-checking engine behind utils.typing"
       purepii_br: "CNPJ/CPF helpers, re-exported by utils.br_identifiers"
-      pure_schema_regimes: "regime windows and adapters, re-exported by utils.schema_regimes"
       numpy: >-
         Optional widening for the runtime type-checker: utils/typing/policy.py accepts
         numpy integers where int is annotated when WIDEN_INT_TO_NUMPY is on, probed with a

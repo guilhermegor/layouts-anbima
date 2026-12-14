@@ -35,11 +35,9 @@ python = ">=3.11,<4.0"
 beartype = ">=0.22"
 pandas = ">=2.1.0"
 numpy = ">=1.22"
-purecalendars = ">=3.0.1"
 openpyxl = ">=3.1.0"
 defusedxml = ">=0.7"
 purepii-br = ">=2.0.0"
-pure-schema-regimes = ">=0.1.0,<0.2"
 lxml = {version = ">=5", optional = true}
 
 [tool.poetry.extras]

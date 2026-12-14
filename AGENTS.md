@@ -15,11 +15,6 @@ BlueprintX skeleton and live in `.claude/CLAUDE.md` (single source:
 loads it on its own, other agents must be told to. This file keeps only what is
 specific to this skeleton.
 
-⚠️ The shared boundary rule 1 (the seam knows the vendor) has one tier-specific twist here:
-a caller imports the seam **package-qualified** —
-`from <project_name>._internal.utils.http_downloader import download_file` — never a bare
-`from utils…`, which resolves only by accident of `sys.path` and breaks once the wheel is
-installed.
 
 ## What this template is
 
@@ -36,10 +31,8 @@ src/<project_name>/
     reader.py, writer.py   # read ANBIMA position files (4.01 and 5.0); write 4.01 and 5.0
     portfolio.py, position.py  # the public data model (reader output, writer input)
     _internal/             # PRIVATE — ships in the wheel, but not a public API
-        utils/             # vendored helpers (dtypes, tabular_reader, retry/, http_downloader,
-                           #   text, zip_extractor, br_identifiers, typing/)
+        utils/             # vendored helpers (br_identifiers, typing/, the anbima_* modules)
         config/            # ALL private structural declarations (one config/CLAUDE.md maps them)
-            contracts/     # FileContract declarations (one per input source)
             ports/         # private behavioural ABCs (hexagonal ports; ABCTypeCheckerMeta) — opt-in
             # schemas/     # (opt-in) Pydantic models mirroring an external standard, or the
                            #   library's own product — the ONLY home of pydantic models
@@ -90,8 +83,7 @@ pickles) shows the `_internal` path, so moving the file later is a pickle-compat
 - **Tests**: `pytest` — `poe unit_tests`. Write
   pytest-style functions with fixtures, not `unittest.TestCase`.
 - **Explicit column typing & Brazilian identifiers** — if the library touches pandas, type
-  every DataFrame on load via `apply_dtypes` (`_internal.utils.dtypes`, never pandas'
-  inference), route reads through `_internal.utils.tabular_reader`, and use
+  every DataFrame on load explicitly (never pandas' inference), and use
   `_internal.utils.br_identifiers` for CNPJ/CPF (alphanumeric-aware for the 2026 CNPJ).
 - **No `.env`** — a distributable library has no runtime env to seed (unlike the service
   tiers), so none is shipped. This does not block the opt-in OTLP log exporter
@@ -101,8 +93,7 @@ pickles) shows the `_internal` path, so moving the file later is a pickle-compat
   `ts_lib.sh` already uses. `configure_otel_logging(logger)` is injected, never auto-run on
   import, matching the dependency-injection rule below.
 - **Logging via dependency injection** — never hard-import a logging backend in a helper;
-  inject a logger (stdlib default), as `_internal/utils/retry/log_emitter.py`'s `LogEmitter`
-  shows. The
+  inject a logger (stdlib default). The
   in-repo `logs.py` helper is **opt-in** at scaffold time; see `_internal/utils/CLAUDE.md`.
 - **Every imported package is a direct dependency.** If a module `import`s a package, declare
   it in `pyproject.toml` — even when it is already installed transitively via another dep. A

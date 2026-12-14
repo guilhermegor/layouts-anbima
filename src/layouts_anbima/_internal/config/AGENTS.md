@@ -7,42 +7,19 @@ library's core, never `_internal`):
 
 | Sub-package | Declares | Ships |
 |-------------|----------|-------|
-| `contracts/` | `FileContract` — the columns an input file must carry | always (drop if the library never reads tabular inputs) |
 | `ports/` | private behavioural ABCs (the hexagonal *ports*) | **opt-in** — only when two macro-sections share an operation |
 | `schemas/` | direction-neutral Pydantic models, one per external standard | **opt-in** — same condition as `ports/`, or the models are the library's product |
 
 The organising split is **declaration vs machinery**: `config/` answers "*what shape /
 interface must this conform to?*"; `_internal/utils/` answers "*how is it done?*" (the engines:
-`tabular_reader`, `dtypes`, `typing/`). A `ports/` ABC is a behavioural contract rather than a
-pure data declaration, but it still declares a *contract to conform to*, so it lives here beside
-`contracts/`, **not** in `utils/`.
+`typing/`). A `ports/` ABC is a behavioural contract rather than a
+pure data declaration, but it still declares a *contract to conform to*, so it lives here here, **not** in `utils/`.
 
 ⚠️ `ports/` and `schemas/` are an **opt-in tier** — a single-purpose library should carry
 **neither** (an interface with one implementation is over-abstraction). This starter ships a
 reference `ports/` seam to copy; delete it (and never add `schemas/`) unless the library really
 grows two macro-sections over a shared domain — or, for `schemas/` only, its product is the
 models themselves.
-
-## The `contracts/` sub-package
-
-A `FileContract` declares the shape an input file (or SQL result) must have: which columns
-must be present (`tuple_required`) and which must hold at least one valid CNPJ
-(`tuple_cnpj_cols`). It is a **declaration**, not a validator — the validation engine lives
-in `_internal/utils/tabular_reader.py` (`read_table` / `read_query` raise `ContractError`
-on a violation before types are applied).
-
-- **One contract per file** (`cadastro.py`, `orders.py`, …): a module docstring plus a
-  single `FileContract` constant. New input → new file.
-- `contracts/__init__.py` re-exports every contract **and** the machinery
-  (`FileContract`, `find_file_problems` from `_internal.utils.tabular_reader`), so callers
-  use one import: `from <pkg>._internal.config.contracts import EXAMPLE_SOURCE`.
-- A contract that constrains nothing is still explicit: `FileContract(name, key, (), ())`.
-- **`contracts/` is the ONLY place a `FileContract` is constructed** — statically enforced
-  by ruff (`TID251`). Loaders import the instances; they never build one inline.
-
-`EXAMPLE_SOURCE` is a reference instance — copy `example_source.py` per real source and
-delete the example once your own contracts exist. Drop this whole sub-package if your
-library never reads tabular inputs.
 
 ## The `ports/` sub-package (opt-in)
 
