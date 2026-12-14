@@ -55,3 +55,5 @@ docs/dotfiles-dev-lessons.md
 .env.production
 
 data/app.db
+
+contract_drift_report.md
