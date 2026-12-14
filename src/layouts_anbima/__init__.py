@@ -7,6 +7,7 @@ from layouts_anbima.position import (
     TUPLE_DERIVATIVE_TYPES,
     TUPLE_LOAN_LEGS,
     TUPLE_PRICE_TYPES,
+    TUPLE_SIDES,
     Position,
 )
 from layouts_anbima.reader import Source, positions_frame, read_portfolios, read_positions
@@ -30,6 +31,7 @@ __all__ = [
     "TUPLE_DERIVATIVE_TYPES",
     "TUPLE_LOAN_LEGS",
     "TUPLE_PRICE_TYPES",
+    "TUPLE_SIDES",
     "write_401",
     "write_50",
 ]

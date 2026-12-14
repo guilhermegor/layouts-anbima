@@ -12,6 +12,7 @@ from layouts_anbima._internal.utils.typing import TypeChecker, type_checker
 TUPLE_DERIVATIVE_TYPES = ("FUTU", "OPTN", "SWAP", "FWRD")
 TUPLE_PRICE_TYPES = ("MRKT", "INDC", "OFFR", "BIDE")
 TUPLE_LOAN_LEGS = ("doador", "tomador")
+TUPLE_SIDES = ("C", "V")
 
 
 @type_checker
@@ -120,7 +121,8 @@ class Position(metaclass=TypeChecker):
     ponta_emprestimo: str | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a price type or loan leg outside the documented vocabulary."""
+        """Refuse a side, price type or loan leg outside the documented vocabulary."""
+        _check_vocabulary(str_name="lado", str_value=self.lado, tuple_allowed=TUPLE_SIDES)
         _check_vocabulary(
             str_name="tipo_preco", str_value=self.tipo_preco, tuple_allowed=TUPLE_PRICE_TYPES
         )

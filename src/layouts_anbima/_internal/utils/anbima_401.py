@@ -631,7 +631,11 @@ def _borrower_side(tuple_signed: tuple[Decimal | None, ...]) -> str | None:
         ``V`` when every informative amount is negative, ``C`` when every one is positive;
         ``None`` when there is none or they disagree.
     """
-    set_held = {decimal_value > 0 for decimal_value in tuple_signed if decimal_value}
+    set_held = {
+        decimal_value > 0
+        for decimal_value in tuple_signed
+        if decimal_value and decimal_value.is_finite()
+    }
     return {frozenset({True}): "C", frozenset({False}): "V"}.get(frozenset(set_held))
 
 

@@ -158,7 +158,7 @@ há preço. Qualquer outro valor levanta `ValueError`.
 `None` quando o arquivo não diz. Na 5.0 vem de `AggtBal/ShrtLngInd` (`LONG` é `C`, `SHOR` é `V`);
 na 4.01, de `classeoperacao` (`C` e `V` passam; qualquer outro código não é lado e fica em
 `campos`). O nocional é `quantidade` × `preco_unitario` × `sinal(lado)`, com `sinal("C") = +1` e
-`sinal("V") = -1` (`None` conta como `+1`); `exposicao` já o traz assim.
+`sinal("V") = -1` (`None` conta como `+1`); `exposicao` já o traz assim. O sinal vem só do `lado`: use o módulo de uma `quantidade` que a fonte traga negativa (o `valor` de um tomador vendido da 4.01 já vem negativo e não é multiplicado de novo).
 
 ### `Position.ponta_emprestimo`
 
@@ -187,10 +187,10 @@ a ponta vendida, `lado == "V"`). Nunca é um palpite: falta de insumo no arquivo
 
 Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD`.
 
-### `TUPLE_PRICE_TYPES` e `TUPLE_LOAN_LEGS`
+### `TUPLE_PRICE_TYPES`, `TUPLE_LOAN_LEGS` e `TUPLE_SIDES`
 
-Os valores aceitos por `Position.tipo_preco` (`MRKT`, `INDC`, `OFFR`, `BIDE`) e por
-`Position.ponta_emprestimo` (`doador`, `tomador`).
+Os valores aceitos por `Position.tipo_preco` (`MRKT`, `INDC`, `OFFR`, `BIDE`), por
+`Position.ponta_emprestimo` (`doador`, `tomador`) e por `Position.lado` (`C`, `V`).
 
 Todo CNPJ (`cnpj` do portfólio e da posição, `cnpj_gestor`, `cnpj_administrador`) sai sem
 máscara, nas duas versões, para que os quadros de posições se juntem por `cnpj` e `cnpj_carteira`: 14 caracteres, com o CNPJ

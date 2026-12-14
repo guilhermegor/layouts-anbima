@@ -15,6 +15,7 @@ import re
 import pytest
 
 from layouts_anbima import Portfolio, Position, read_portfolios, write_50, write_401
+from layouts_anbima._internal.utils.anbima_401 import _side
 
 
 PATH_DATA = Path(__file__).resolve().parent / "data"
@@ -481,3 +482,30 @@ def test_position_refuses_a_value_outside_the_vocabulary(dict_kwargs: dict[str, 
     """
     with pytest.raises(ValueError, match="is not one of"):
         Position(tipo="LOAN", bloco="LOAN", **dict_kwargs)
+
+
+def test_read_50_indc_price_round_trips_with_its_currency() -> None:
+    """An ``INDC``-only price keeps its ``Ccy`` through ``write_50``."""
+    cls_future = _read_50(
+        str_tipo="FUTU",
+        str_side="LONG",
+        str_prices=_price_50(str_type="INDC", str_amount="9.99"),
+    )
+    cls_with = _with(cls_future, str_xml=STR_50)
+    assert read_portfolios(write_50(cls_with)) == [cls_with]
+
+
+def test_borrower_side_skips_a_nan_amount_and_reads_the_rest() -> None:
+    """A NaN quantity says nothing: the finite value still gives the side."""
+    assert _side("T", tuple_signed=(Decimal("NaN"), Decimal("-1"))) == ("V", "tomador")
+
+
+def test_borrower_side_with_only_a_nan_amount_has_no_side() -> None:
+    """A lone NaN amount must not crash the read: the side is unknown."""
+    assert _side("T", tuple_signed=(Decimal("NaN"),)) == (None, "tomador")
+
+
+def test_side_outside_the_vocabulary_is_refused_at_construction() -> None:
+    """``lado`` is ``C``, ``V`` or ``None``: ``D`` and ``T`` are loan legs, not sides."""
+    with pytest.raises(ValueError, match="lado"):
+        Position(tipo="FUTU", bloco="FUTU", lado="D")

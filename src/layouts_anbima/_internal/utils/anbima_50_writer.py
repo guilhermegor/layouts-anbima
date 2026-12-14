@@ -1258,7 +1258,9 @@ def _plain_leaves(dict_fields: dict[str, str]) -> list[tuple[str, str]]:
     return [
         (str_key, str_text)
         for str_key, str_text in dict_fields.items()
-        if not str_key.startswith(STR_OTHER_ID) and "@" not in str_key and "[" not in str_key
+        if not str_key.startswith(STR_OTHER_ID)
+        and "@" not in str_key
+        and not str_key.startswith("PricDtls[")
     ]
 
 
