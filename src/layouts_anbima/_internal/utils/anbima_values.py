@@ -3,7 +3,16 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from decimal import ROUND_DOWN, Context, Decimal, Inexact, InvalidOperation, Overflow
+from decimal import (
+    ROUND_DOWN,
+    Context,
+    Decimal,
+    Inexact,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
+from math import prod
 import re
 
 from layouts_anbima._internal.utils.br_identifiers import unmask_cnpj, unmask_cpf
@@ -12,6 +21,7 @@ from layouts_anbima._internal.utils.typing import type_checker
 
 RE_FINITE_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d{1,3})?")
 CTX_EXACT = Context(prec=80, rounding=ROUND_DOWN, traps=[Inexact, InvalidOperation, Overflow])
+DICT_SIGNS = {"V": Decimal(-1)}
 INT_LEN_CPF = 11
 INT_LEN_COMPACT_DATE = len("YYYYMMDD")
 
@@ -205,3 +215,28 @@ def _date_head(str_clean: str) -> str:
         otherwise the whole text, so parsing rejects the trailing junk.
     """
     return str_clean[:10] if str_clean[10:11] in {"", "T", " ", "Z", "+", "-"} else str_clean
+
+
+@type_checker
+def notional(tuple_factors: tuple[Decimal | None, ...], *, str_lado: str | None) -> Decimal | None:
+    """Multiply the factors into a notional, negative for a short.
+
+    Parameters
+    ----------
+    tuple_factors : tuple of (Decimal or None)
+        Quantity, price and contract size.
+    str_lado : str or None
+        Position side; ``V`` (short) negates the result.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The product; ``None`` when any factor is missing, never a guess.
+    """
+    if None in tuple_factors:
+        return None
+    with localcontext(CTX_EXACT):
+        return prod(
+            (decimal_factor for decimal_factor in tuple_factors if decimal_factor is not None),
+            start=DICT_SIGNS.get(str_lado or "", Decimal(1)),
+        )

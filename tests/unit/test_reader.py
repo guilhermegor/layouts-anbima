@@ -432,3 +432,63 @@ def test_read_portfolios_validate_wraps_an_lxml_parse_error(tmp_path: Path) -> N
     )
     with pytest.raises(ValueError, match="cannot load the document"):
         read_portfolios(bytes_deep, validate=True, schema_dir=tmp_path)
+
+
+PATH_401_BLOCKS = PATH_DATA / "posicao_401_blocos.xml"
+
+
+def _by_block(bytes_xml: bytes) -> dict[str, Position]:
+    """Return the 4.01 positions keyed by block name.
+
+    Parameters
+    ----------
+    bytes_xml : bytes
+        A 4.01 document.
+
+    Returns
+    -------
+    dict[str, Position]
+        Positions by block.
+    """
+    return {p.bloco: p for p in read_portfolios(bytes_xml)[0].posicoes}
+
+
+def test_exposicao_401_future_is_the_reported_notional() -> None:
+    """A 4.01 future's exposure is ``vltotalpos``, signed."""
+    assert _by_block(PATH_401.read_bytes())["futuros"].exposicao == Decimal("-2750000.00")
+
+
+def test_exposicao_401_future_without_notional_is_none() -> None:
+    """No ``vltotalpos`` means no exposure, never a guess."""
+    bytes_xml = PATH_401.read_bytes().replace(b"vltotalpos", b"vlxxxxxxxx")
+    assert _by_block(bytes_xml)["futuros"].exposicao is None
+
+
+def test_exposicao_401_option_is_quantity_times_strike() -> None:
+    """An option's exposure is plain notional: quantity times ``precoexercicio``."""
+    bytes_xml = PATH_401_BLOCKS.read_bytes().replace(
+        b"<quantidade>5.000000000</quantidade>",
+        b"<quantidade>5.000000000</quantidade><precoexercicio>12.50</precoexercicio>",
+        1,
+    )
+    assert _by_block(bytes_xml)["opcoesderiv"].exposicao == Decimal("62.50")
+
+
+def test_exposicao_401_option_without_strike_is_none() -> None:
+    """An option the file gives no strike for has no exposure."""
+    assert _by_block(PATH_401_BLOCKS.read_bytes())["opcoesderiv"].exposicao is None
+
+
+@pytest.mark.parametrize("path_file", [PATH_401, PATH_401_BLOCKS, PATH_50])
+def test_exposicao_401_other_classes_equal_valor(path_file: Path) -> None:
+    """Every position that is not a future or an option has ``exposicao == valor``.
+
+    Parameters
+    ----------
+    path_file : pathlib.Path
+        Fixture to read, 4.01 or 5.0.
+    """
+    list_others = [
+        p for p in read_portfolios(path_file)[0].posicoes if p.tipo not in {"FUTU", "OPTN"}
+    ]
+    assert [p.exposicao for p in list_others] == [p.valor for p in list_others]

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from layouts_anbima import read_portfolios
+from layouts_anbima import Position, read_portfolios
 
 
 PATH_50 = Path(__file__).resolve().parent / "data" / "posicao_50_fundo.xml"
@@ -107,3 +107,87 @@ def test_read_50_date_with_timezone_is_read(str_zone: str) -> None:
     """
     bytes_xml = PATH_50.read_bytes().replace(b"2026-12-03<", f"2026-12-03{str_zone}<".encode(), 1)
     assert read_portfolios(bytes_xml)[0].data_posicao == date(2026, 12, 3)
+
+
+_STR_MARKET_PRICE = (
+    "<doc:PricDtls><doc:Tp><doc:Cd>MRKT</doc:Cd></doc:Tp>"
+    '<doc:Val><doc:Amt Ccy="BRL">275.5</doc:Amt></doc:Val>'
+    "<doc:ValTp><doc:Cd>PRCT</doc:Cd></doc:ValTp></doc:PricDtls>"
+)
+_STR_SIZE = "<doc:CtrctSz><doc:Unit>50</doc:Unit></doc:CtrctSz>"
+_STR_STRIKE = (
+    "<doc:StrkPric><doc:Tp><doc:Cd>PARV</doc:Cd></doc:Tp>"
+    '<doc:Val><doc:Amt Ccy="BRL">12.5</doc:Amt></doc:Val></doc:StrkPric>'
+)
+
+
+def _derivative(*, str_tipo: str, str_attrs: str, str_price: str) -> Position:
+    """Return the fixture's derivative position rewritten as ``str_tipo``.
+
+    Parameters
+    ----------
+    str_tipo : str
+        ``TABELA NIVEL 1`` code to give it (``FUTU`` or ``OPTN``).
+    str_attrs : str
+        XML added to its ``FinInstrmAttrbts``.
+    str_price : str
+        XML of the ``PricDtls`` to give it; empty for none.
+
+    Returns
+    -------
+    Position
+        The derivative, a short of 10 units with ``valor`` -1500.00.
+    """
+    str_holding = '<doc:AcctBaseCcyAmts><doc:HldgVal><doc:Amt Ccy="BRL">1500.00'
+    bytes_xml = (
+        PATH_50.read_bytes()
+        .replace(b"<doc:Id>FUTU</doc:Id>", f"<doc:Id>{str_tipo}</doc:Id>".encode(), 1)
+        .replace(
+            b"<doc:XpryDt>2027-01-04</doc:XpryDt>",
+            b"<doc:XpryDt>2027-01-04</doc:XpryDt>" + str_attrs.encode(),
+            1,
+        )
+        .replace(str_holding.encode(), (str_price + str_holding).encode(), 1)
+    )
+    return read_portfolios(bytes_xml)[0].posicoes[1]
+
+
+def test_exposicao_50_future_is_quantity_price_size_negative_when_short() -> None:
+    """Quantity times market price times ``CtrctSz``; the short side makes it negative."""
+    cls_future = _derivative(str_tipo="FUTU", str_attrs=_STR_SIZE, str_price=_STR_MARKET_PRICE)
+    assert cls_future.exposicao == Decimal("-137750.0")
+
+
+def test_exposicao_50_future_without_size_is_none() -> None:
+    """A future with no ``CtrctSz`` has no exposure, never a guess."""
+    cls_future = _derivative(str_tipo="FUTU", str_attrs="", str_price=_STR_MARKET_PRICE)
+    assert cls_future.exposicao is None
+
+
+def test_exposicao_50_future_without_price_is_none() -> None:
+    """A future with no market price has no exposure."""
+    cls_future = _derivative(str_tipo="FUTU", str_attrs=_STR_SIZE, str_price="")
+    assert cls_future.exposicao is None
+
+
+def test_exposicao_50_option_is_quantity_times_strike_times_size() -> None:
+    """Plain notional: quantity times strike times ``CtrctSz``."""
+    cls_option = _derivative(str_tipo="OPTN", str_attrs=_STR_STRIKE + _STR_SIZE, str_price="")
+    assert cls_option.exposicao == Decimal("-6250.0")
+
+
+def test_exposicao_50_option_without_size_uses_one() -> None:
+    """With no ``CtrctSz`` the contract size is 1, as in 4.01."""
+    cls_option = _derivative(str_tipo="OPTN", str_attrs=_STR_STRIKE, str_price="")
+    assert cls_option.exposicao == Decimal("-125.0")
+
+
+def test_exposicao_50_option_without_strike_is_none() -> None:
+    """An option with no strike has no exposure."""
+    assert _derivative(str_tipo="OPTN", str_attrs="", str_price="").exposicao is None
+
+
+def test_exposicao_50_other_classes_equal_valor() -> None:
+    """A 5.0 quota has ``exposicao == valor``."""
+    cls_quota = read_portfolios(PATH_50)[0].posicoes[0]
+    assert cls_quota.exposicao == cls_quota.valor == Decimal("201.00")
