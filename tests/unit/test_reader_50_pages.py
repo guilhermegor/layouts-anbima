@@ -348,6 +348,14 @@ def test_read_50_unknown_element_wins_over_missing_date() -> None:
     str_xml = BYTES_PAGED.decode().replace(
         "</doc:SctiesBalAcctgRpt>", "<doc:Mystery>x</doc:Mystery></doc:SctiesBalAcctgRpt>", 1
     )
-    str_xml = re.sub(r"<doc:StmtDtTm>.*?</doc:StmtDtTm>", "", str_xml, count=1)
+    str_xml = re.sub(r"<doc:StmtDtTm>.*?</doc:StmtDtTm>", "", str_xml, count=1, flags=re.DOTALL)
     with pytest.raises(ValueError, match="<Mystery>"):
+        read_portfolios(str_xml.encode())
+
+
+@pytest.mark.parametrize("str_closing", ["</doc:SctiesBalAcctgRpt>", "</doc:SubAcctDtls>"])
+def test_read_50_supplementary_data_is_refused(str_closing: str) -> None:
+    """``semt.003.001.04`` lists ``SplmtryData`` only on a position, so these levels refuse it."""
+    str_xml = BYTES_PAGED.decode().replace(str_closing, f"<doc:SplmtryData/>{str_closing}", 1)
+    with pytest.raises(ValueError, match="<SplmtryData>"):
         read_portfolios(str_xml.encode())
