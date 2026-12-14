@@ -833,10 +833,12 @@ def _future_exposure(element_balance: Element, *, cls_position: Position) -> Dec
     Returns
     -------
     decimal.Decimal or None
-        The notional, negative for a short; ``None`` when any factor is absent.
+        The notional, negative for a short; ``None`` when any factor is absent, or when the
+        only price is a curve price (``INDC``): that is not a market price.
     """
+    decimal_market = cls_position.preco_unitario if cls_position.tipo_preco == "MRKT" else None
     return notional(
-        (cls_position.quantidade, cls_position.preco_unitario, _contract_size(element_balance)),
+        (cls_position.quantidade, decimal_market, _contract_size(element_balance)),
         str_lado=cls_position.lado,
     )
 

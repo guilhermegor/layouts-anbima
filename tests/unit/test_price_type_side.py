@@ -509,3 +509,34 @@ def test_side_outside_the_vocabulary_is_refused_at_construction() -> None:
     """``lado`` is ``C``, ``V`` or ``None``: ``D`` and ``T`` are loan legs, not sides."""
     with pytest.raises(ValueError, match="lado"):
         Position(tipo="FUTU", bloco="FUTU", lado="D")
+
+
+def test_read_401_forward_class_a_survives_a_round_trip() -> None:
+    """``classeoperacao`` ``A`` has no side; it stays in ``campos`` and is written back."""
+    cls_forward = _read_401(
+        str_xml=_lending_401(str_classe="A", str_sign=""), str_bloco="titpublico"
+    )
+    cls_with = _with(cls_forward, str_xml=STR_401)
+    assert read_portfolios(write_401(cls_with)) == [cls_with]
+
+
+def test_read_50_curve_priced_future_has_no_exposure() -> None:
+    """An ``INDC``-only future is not marked to market: its exposure is ``None``, not a guess."""
+    cls_future = _read_50(
+        str_tipo="FUTU",
+        str_side="LONG",
+        str_prices=_price_50(str_type="INDC", str_amount="9.99"),
+    )
+    assert cls_future.exposicao is None
+
+
+def test_read_50_curve_price_listed_first_round_trips_with_the_market_price() -> None:
+    """``INDC`` before ``MRKT`` reads as ``MRKT`` and writes back without a duplicate entry."""
+    cls_future = _read_50(
+        str_tipo="FUTU",
+        str_side="LONG",
+        str_prices=_price_50(str_type="INDC", str_amount="9.00")
+        + _price_50(str_type="MRKT", str_amount="9.50"),
+    )
+    cls_with = _with(cls_future, str_xml=STR_50)
+    assert read_portfolios(write_50(cls_with)) == [cls_with]
