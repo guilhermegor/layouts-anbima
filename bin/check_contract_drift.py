@@ -39,6 +39,19 @@ _MAX_DIFF_LINES = 40
 Downloader = Callable[[str], bytes]
 
 
+class _HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse a redirect that leaves HTTPS, so the HTTPS-only rule survives a 3xx."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN202, PLR0913, PLR0917
+        """Return the redirected request, or raise if ``newurl`` is not HTTPS."""
+        if not newurl.startswith("https://"):
+            raise ValueError(f"refusing redirect to non-https URL: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_HttpsOnlyRedirect)
+
+
 def parse_registry(str_text: str) -> list[dict[str, str | None]]:
     """Parse the flat ``oracles:`` list of ``oracles.yaml`` into one dict per entry.
 
@@ -61,6 +74,8 @@ def parse_registry(str_text: str) -> list[dict[str, str | None]]:
         if str_item.startswith("- "):
             list_entries.append({})
             str_item = str_item[2:]
+        if not list_entries:
+            continue
         str_key, _, str_value = str_item.partition(": ")
         str_value = str_value.strip().strip("\"'")
         list_entries[-1][str_key.strip()] = None if str_value == "null" else str_value
@@ -81,7 +96,7 @@ def normalise(bytes_xsd: bytes) -> list[str]:
         The text lines, each right-stripped, without trailing blank lines.
     """
     list_lines = [
-        ln.rstrip() for ln in bytes_xsd.decode("utf-8-sig", errors="replace").splitlines()
+        ln.rstrip() for ln in bytes_xsd.decode("utf-8-sig", errors="surrogateescape").splitlines()
     ]
     while list_lines and not list_lines[-1]:
         list_lines.pop()
@@ -111,7 +126,7 @@ def download(str_url: str) -> bytes:
     cls_request = urllib.request.Request(  # noqa: S310 -- https checked above
         str_url, headers={"User-Agent": "layouts-anbima-contract-drift"}
     )
-    with urllib.request.urlopen(cls_request, timeout=_TIMEOUT_SECONDS) as cls_response:  # noqa: S310
+    with _OPENER.open(cls_request, timeout=_TIMEOUT_SECONDS) as cls_response:
         bytes_body = cls_response.read(_MAX_DOWNLOAD_BYTES + 1)
     if len(bytes_body) > _MAX_DOWNLOAD_BYTES:
         raise ValueError(f"{str_url} is larger than {_MAX_DOWNLOAD_BYTES} bytes")
@@ -262,7 +277,7 @@ def unregistered_files(
     list of str
         Sorted paths relative to ``path_root``.
     """
-    set_known = {str(dict_entry["file"]) for dict_entry in list_entries}
+    set_known = {str(dict_entry.get("file")) for dict_entry in list_entries}
     set_found = {p.relative_to(path_root).as_posix() for p in path_root.rglob("*.xsd")}
     return sorted(set_found - set_known)
 
@@ -421,6 +436,6 @@ def main(
 if __name__ == "__main__":
     for cls_stream in (sys.stdout, sys.stderr):
         if hasattr(cls_stream, "reconfigure"):
-            cls_stream.reconfigure(encoding="utf-8", errors="replace")
+            cls_stream.reconfigure(encoding="utf-8", errors="surrogateescape")
 
     sys.exit(main())

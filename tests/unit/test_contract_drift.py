@@ -262,3 +262,15 @@ def test_set_pinned_date_changes_only_the_named_entry() -> None:
     assert str_new == str_text.replace(
         "b.xsd\n    url: u\n    pinned: 2026-01-01", "b.xsd\n    url: u\n    pinned: 2026-12-14"
     )
+
+
+def test_parse_registry_ignores_keys_before_the_first_entry() -> None:
+    """A stray top-level key must not crash the always-exit-0 reporter."""
+    assert drift.parse_registry("version: 1\noracles:\n  - file: a.xsd\n") == [{"file": "a.xsd"}]
+
+
+def test_redirect_to_http_is_refused() -> None:
+    """An https URL that redirects to http must not be followed."""
+    handler = drift._HttpsOnlyRedirect()
+    with pytest.raises(ValueError):  # noqa: PT011 -- the only error this guard raises
+        handler.redirect_request(Mock(), None, 302, "Found", {}, "http://example.invalid/a.zip")
