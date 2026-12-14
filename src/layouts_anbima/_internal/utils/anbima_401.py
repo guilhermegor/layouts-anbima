@@ -445,7 +445,7 @@ def _warn_unrecognised_side(dict_campos: dict[str, str]) -> None:
         f"classeoperacao {str_raw!r} is not a recognised side (C, V, D or T); "
         "the notional keeps its sign as written",
         UserWarning,
-        stacklevel=2,
+        stacklevel=3,
     )
 
 

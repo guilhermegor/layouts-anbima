@@ -455,6 +455,31 @@ def _by_block(bytes_xml: bytes) -> dict[str, Position]:
     return {p.bloco: p for p in read_portfolios(bytes_xml)[0].posicoes}
 
 
+def _read_with_warnings(bytes_xml: bytes, *, str_block: str) -> tuple[Position, list[str]]:
+    """Read one 4.01 block, recording the ``UserWarning`` texts the read emits.
+
+    Parameters
+    ----------
+    bytes_xml : bytes
+        A 4.01 document.
+    str_block : str
+        Block to return.
+
+    Returns
+    -------
+    tuple of (Position, list of str)
+        The position and the warning messages.
+    """
+    with warnings.catch_warnings(record=True) as list_record:
+        warnings.simplefilter("always")
+        cls_position = _by_block(bytes_xml)[str_block]
+    return cls_position, [
+        str(cls_warning.message)
+        for cls_warning in list_record
+        if issubclass(cls_warning.category, UserWarning)
+    ]
+
+
 def test_exposicao_401_future_is_the_reported_notional() -> None:
     """A 4.01 future's exposure is ``vltotalpos``, signed."""
     assert _by_block(PATH_401.read_bytes())["futuros"].exposicao == Decimal("-2750000.00")
@@ -514,31 +539,6 @@ def test_exposicao_401_future_sign_ignores_the_decimal_context(
         assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
 
 
-def _read_with_warnings(bytes_xml: bytes, *, str_block: str) -> tuple[Position, list[str]]:
-    """Read one 4.01 block, recording the ``UserWarning`` texts the read emits.
-
-    Parameters
-    ----------
-    bytes_xml : bytes
-        A 4.01 document.
-    str_block : str
-        Block to return.
-
-    Returns
-    -------
-    tuple of (Position, list of str)
-        The position and the warning messages.
-    """
-    with warnings.catch_warnings(record=True) as list_record:
-        warnings.simplefilter("always")
-        cls_position = _by_block(bytes_xml)[str_block]
-    return cls_position, [
-        str(cls_warning.message)
-        for cls_warning in list_record
-        if issubclass(cls_warning.category, UserWarning)
-    ]
-
-
 def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once() -> None:
     """An unrecognised side keeps ``vltotalpos`` as written and warns once, naming the value."""
     bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<")
@@ -547,6 +547,15 @@ def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once(
         Decimal("-2750000.00"),
         [True],
     )
+
+
+def test_exposicao_401_unrecognised_lado_warning_points_at_library_code() -> None:
+    """The warning names the reader's source file, not the runtime type checker's wrapper."""
+    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<")
+    with warnings.catch_warnings(record=True) as list_record:
+        warnings.simplefilter("always")
+        _by_block(bytes_xml)
+    assert [Path(cls_warning.filename).name for cls_warning in list_record] == ["anbima_401.py"]
 
 
 def test_exposicao_401_future_with_empty_lado_does_not_warn() -> None:
