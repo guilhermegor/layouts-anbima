@@ -364,21 +364,26 @@ def _valor_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> D
 
 @type_checker
 def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> Decimal | None:
-    """Return a future's notional: the file's signed ``vltotalpos``.
+    """Return a future's notional: ``vltotalpos`` signed by ``lado``.
 
     Parameters
     ----------
     dict_campos : dict[str, str]
         Block fields.
     cls_position : Position
-        The position read from the block (unused; shared signature of the exposure rules).
+        The position read from the block.
 
     Returns
     -------
     decimal.Decimal or None
-        ``vltotalpos``; ``None`` when absent.
+        ``-abs(vltotalpos)`` for a short, ``abs`` for a long, as written when there is no
+        side; ``None`` when absent. The manual gives ``vltotalpos`` no sign.
     """
-    return to_decimal(dict_campos.get("vltotalpos"), str_field="vltotalpos")
+    decimal_total = to_decimal(dict_campos.get("vltotalpos"), str_field="vltotalpos")
+    if decimal_total is None:
+        return None
+    dict_signed = {"V": -abs(decimal_total), "C": abs(decimal_total)}
+    return dict_signed.get(cls_position.lado or "", decimal_total)
 
 
 @type_checker

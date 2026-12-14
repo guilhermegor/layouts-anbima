@@ -182,6 +182,20 @@ def test_exposicao_50_option_without_size_uses_one() -> None:
     assert cls_option.exposicao == Decimal("-125.0")
 
 
+def test_exposicao_50_option_with_zero_size_is_zero() -> None:
+    """A ``CtrctSz`` of 0 is a size of 0, not an absent one."""
+    str_size = "<doc:CtrctSz><doc:Unit>0</doc:Unit></doc:CtrctSz>"
+    cls_option = _derivative(str_tipo="OPTN", str_attrs=_STR_STRIKE + str_size, str_price="")
+    assert cls_option.exposicao == 0
+
+
+def test_exposicao_50_option_bad_exercise_price_is_reported_as_exrcpric() -> None:
+    """A strike read from the ``ExrcPric`` fallback is named as such in the parse error."""
+    str_exercise = _STR_STRIKE.replace("StrkPric", "ExrcPric").replace("12.5", "abc")
+    with pytest.raises(ValueError, match="ExrcPric"):
+        _derivative(str_tipo="OPTN", str_attrs=str_exercise, str_price="")
+
+
 def test_exposicao_50_option_without_strike_is_none() -> None:
     """An option with no strike has no exposure."""
     assert _derivative(str_tipo="OPTN", str_attrs="", str_price="").exposicao is None
