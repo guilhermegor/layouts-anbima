@@ -10,7 +10,7 @@ ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosi
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 from functools import reduce
@@ -23,6 +23,7 @@ from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses
 from layouts_anbima._internal.utils.anbima_50 import local_name
 from layouts_anbima._internal.utils.anbima_values import (
     CTX_EXACT,
+    notional,
     to_cnpj,
     to_date,
     to_decimal,
@@ -319,7 +320,7 @@ def _read_position(element_block: Element) -> Position:
     decimal_preco = _optional_decimal(dict_campos, str_field=cls_map.str_preco)
     str_cnpj = to_cnpj(dict_campos.get(cls_map.str_cnpj or ""))
     fn_valor = _DICT_VALUE_RULES.get(element_block.tag, _summed_value)
-    return Position(
+    cls_position = Position(
         tipo=cls_map.str_tipo,
         bloco=element_block.tag,
         codigo=str_cnpj
@@ -338,6 +339,69 @@ def _read_position(element_block: Element) -> Position:
         ),
         campos=dict_campos,
     )
+    fn_exposure = _DICT_EXPOSURE_RULES.get(cls_map.str_tipo, _valor_exposure)
+    return replace(cls_position, exposicao=fn_exposure(dict_campos, cls_position=cls_position))
+
+
+@type_checker
+def _valor_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> Decimal | None:
+    """Return the position's ``valor``: the exposure of every class but futures and options.
+
+    Parameters
+    ----------
+    dict_campos : dict[str, str]
+        Block fields (unused; shared signature of the exposure rules).
+    cls_position : Position
+        The position read from the block.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        ``valor``.
+    """
+    return cls_position.valor
+
+
+@type_checker
+def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> Decimal | None:
+    """Return a future's notional: the file's signed ``vltotalpos``.
+
+    Parameters
+    ----------
+    dict_campos : dict[str, str]
+        Block fields.
+    cls_position : Position
+        The position read from the block (unused; shared signature of the exposure rules).
+
+    Returns
+    -------
+    decimal.Decimal or None
+        ``vltotalpos``; ``None`` when absent.
+    """
+    return to_decimal(dict_campos.get("vltotalpos"), str_field="vltotalpos")
+
+
+@type_checker
+def _option_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> Decimal | None:
+    """Return an option's plain notional: quantity times ``precoexercicio``.
+
+    Parameters
+    ----------
+    dict_campos : dict[str, str]
+        Block fields.
+    cls_position : Position
+        The position read from the block.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The notional, negative for a short; ``None`` when quantity or strike is absent.
+    """
+    decimal_strike = to_decimal(dict_campos.get("precoexercicio"), str_field="precoexercicio")
+    return notional((cls_position.quantidade, decimal_strike), str_lado=cls_position.lado)
+
+
+_DICT_EXPOSURE_RULES = {"FUTU": _future_exposure, "OPTN": _option_exposure}
 
 
 @type_checker

@@ -54,6 +54,11 @@ class Position(metaclass=TypeChecker):
     valor_nominal : decimal.Decimal or None
         Nominal (face) amount, from the 5.0 ``FaceAmt``; kept apart from ``quantidade``, which
         is always a unit count. ``None`` when the layout gives none.
+    exposicao : decimal.Decimal or None
+        Notional exposure, signed like ``valor`` (negative for a short). Futures: quantity times
+        unit price times contract size (5.0), or the file's ``vltotalpos`` (4.01). Options:
+        quantity times strike times contract size, plain notional, not delta-adjusted. Every
+        other asset class: equal to ``valor``. ``None`` when the file lacks an input.
     """
 
     tipo: str
@@ -68,6 +73,7 @@ class Position(metaclass=TypeChecker):
     vencimento: date | None = None
     campos: dict[str, str] = field(default_factory=dict, hash=False)
     valor_nominal: Decimal | None = None
+    exposicao: Decimal | None = None
 
     @property
     def is_derivativo(self) -> bool:

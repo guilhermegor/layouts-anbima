@@ -24,6 +24,7 @@ import warnings
 from xml.etree.ElementTree import Element  # noqa: S405 -- annotation only; parsing uses defusedxml
 
 from layouts_anbima._internal.utils.anbima_values import (
+    notional,
     to_cnpj,
     to_date,
     to_decimal,
@@ -755,7 +756,7 @@ def _read_position(element_balance: Element) -> Position:
         ),
         ("MtrtyDt", None),
     )
-    return Position(
+    cls_position = Position(
         tipo=str_bloco,
         bloco=str_bloco,
         codigo=_position_code(dict_ids, str_bloco=str_bloco),
@@ -769,6 +770,98 @@ def _read_position(element_balance: Element) -> Position:
         vencimento=to_date(str_vencimento, str_field=str_date_tag),
         campos={**_leaf_fields(element_balance), **_currencies(element_balance)},
     )
+    fn_exposure = _DICT_EXPOSURE_RULES.get(str_bloco, _valor_exposure)
+    return replace(cls_position, exposicao=fn_exposure(element_balance, cls_position=cls_position))
+
+
+@type_checker
+def _valor_exposure(element_balance: Element, *, cls_position: Position) -> Decimal | None:
+    """Return the position's ``valor``: the exposure of every class but futures and options.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element (unused; shared signature of the exposure rules).
+    cls_position : Position
+        The position read from it.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        ``valor``.
+    """
+    return cls_position.valor
+
+
+@type_checker
+def _contract_size(element_balance: Element) -> Decimal | None:
+    """Return the ``CtrctSz`` unit count of a position.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The contract size; ``None`` when the file gives none.
+    """
+    return to_decimal(
+        _text(element_balance, str_path="FinInstrmAttrbts/CtrctSz/Unit"), str_field="CtrctSz"
+    )
+
+
+@type_checker
+def _future_exposure(element_balance: Element, *, cls_position: Position) -> Decimal | None:
+    """Return a future's notional: quantity times market price times ``CtrctSz``.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+    cls_position : Position
+        The position read from it.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The notional, negative for a short; ``None`` when any factor is absent.
+    """
+    return notional(
+        (cls_position.quantidade, cls_position.preco_unitario, _contract_size(element_balance)),
+        str_lado=cls_position.lado,
+    )
+
+
+@type_checker
+def _option_exposure(element_balance: Element, *, cls_position: Position) -> Decimal | None:
+    """Return an option's plain notional: quantity times strike times ``CtrctSz`` (1 if absent).
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+    cls_position : Position
+        The position read from it.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The notional, negative for a short; ``None`` when quantity or strike is absent.
+    """
+    str_strike = _first_text(
+        element_balance,
+        tuple_paths=("FinInstrmAttrbts/StrkPric/Val/Amt", "FinInstrmAttrbts/ExrcPric/Val/Amt"),
+    )
+    decimal_size = _contract_size(element_balance) or Decimal(1)
+    return notional(
+        (cls_position.quantidade, to_decimal(str_strike, str_field="StrkPric"), decimal_size),
+        str_lado=cls_position.lado,
+    )
+
+
+_DICT_EXPOSURE_RULES = {"FUTU": _future_exposure, "OPTN": _option_exposure}
 
 
 @type_checker
