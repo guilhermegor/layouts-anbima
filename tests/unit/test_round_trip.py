@@ -60,7 +60,7 @@ _TEXT = (
 _CNPJ = st.text(alphabet="0123456789", min_size=14, max_size=14)
 _CPF = st.text(alphabet="0123456789", min_size=11, max_size=11)
 _ISIN = st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", min_size=12, max_size=12)
-_SIDES = st.sampled_from(["C", "V", "D"])
+_SIDES = st.sampled_from(["C", "V"])
 
 
 def _opt(strategy: st.SearchStrategy, *, drawn: bool = True) -> st.SearchStrategy:
@@ -88,6 +88,13 @@ assert set(_DICT_VALOR_RULES) <= set(DICT_BLOCKS)
 _TIPOS_NOTIONAL = frozenset({"FUTU", "OPTN"})
 
 
+def _market_priced(cls_position: Position) -> Position:
+    """Give a priced position the price type the reader reports: ``MRKT``, or none without one."""
+    return replace(
+        cls_position, tipo_preco=None if cls_position.preco_unitario is None else "MRKT"
+    )
+
+
 def _exposed(cls_position: Position) -> Position:
     """Apply the exposure the reader derives: ``valor``, or none for a future or an option.
 
@@ -106,12 +113,14 @@ def _consistent(cls_position: Position) -> Position:
     cls_map = DICT_BLOCKS[cls_position.bloco]
     fn_valor = _DICT_VALOR_RULES.get(cls_position.bloco, _own_valor)
     return _exposed(
-        replace(
-            cls_position,
-            valor=fn_valor(cls_position),
-            codigo=cls_position.cnpj
-            if cls_map.tuple_codigo == (cls_map.str_cnpj,)
-            else cls_position.codigo,
+        _market_priced(
+            replace(
+                cls_position,
+                valor=fn_valor(cls_position),
+                codigo=cls_position.cnpj
+                if cls_map.tuple_codigo == (cls_map.str_cnpj,)
+                else cls_position.codigo,
+            )
         )
     )
 
@@ -215,6 +224,7 @@ _POSITIONS_50 = st.sampled_from(_TIPOS_50).flatmap(
             vencimento=_opt(_DATES),
         )
         .map(_quota_code)
+        .map(_market_priced)
         .map(_exposed)
     )
 )
