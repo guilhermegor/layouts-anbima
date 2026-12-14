@@ -1,0 +1,1867 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Leitura do arquivo de posição da ANBIMA (XML 4.01 e 5.0) para um modelo único de posições, sem I/O">
+      
+      
+      
+      
+        <link rel="prev" href="../faq/">
+      
+      
+        <link rel="next" href="../releasing-1-0-0/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/logo.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Contribuindo - layouts-anbima</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#contribuindo" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="layouts-anbima" class="md-header__button md-logo" aria-label="layouts-anbima" data-md-component="logo">
+      
+  <img src="../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            layouts-anbima
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Contribuindo
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m3.55 19.09 1.41 1.41 1.8-1.79-1.42-1.42M12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6c0-3.32-2.69-6-6-6m8 7h3v-2h-3m-2.76 7.71 1.8 1.79 1.41-1.41-1.79-1.8M20.45 5l-1.41-1.4-1.8 1.79 1.42 1.42M13 1h-2v3h2M6.76 5.39 4.96 3.6 3.55 5l1.79 1.81zM1 13h3v-2H1m12 9h-2v3h2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/guilhermegor/layouts-anbima" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../usage/" class="md-tabs__link">
+          
+  
+  
+  Guia
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+  Referência da API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../faq/" class="md-tabs__link">
+          
+  
+  
+  Projeto
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="layouts-anbima" class="md-nav__button md-logo" aria-label="layouts-anbima" data-md-component="logo">
+      
+  <img src="../assets/logo.png" alt="logo">
+
+    </a>
+    layouts-anbima
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/guilhermegor/layouts-anbima" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guia
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uso
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exemplos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência da API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência da API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Projeto
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#preparando-o-ambiente-de-desenvolvimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preparando o ambiente de desenvolvimento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testes-e-lint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testes e lint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verificando-o-pacote-construido" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificando o pacote construído
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#publicando-a-documentacao-versionada-via-mike" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Publicando a documentação (versionada, via mike)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Publicando a documentação (versionada, via mike)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuracao-unica-do-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuração única do Pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pull-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pull requests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lancamento-de-versoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lançamento de versões
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lançamento de versões">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuracao-do-mantenedor-trusted-publisher-uma-vez-antes-do-primeiro-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuração do mantenedor — trusted publisher (uma vez, antes do primeiro release)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#publicando-a-documentacao-primeiro-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Publicando a documentação — primeiro release
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#escolhendo-os-destinos-de-publicacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escolhendo os destinos de publicação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aplicando-a-identidade-visual-ao-site-de-documentacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Aplicando a identidade visual ao site de documentação
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#protecao-e-seguranca-do-repositorio-uma-vez-via-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proteção e segurança do repositório (uma vez, via script)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Proteção e segurança do repositório (uma vez, via script)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-ruleset-pr-quality-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O ruleset pr-quality-gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#automatico-vs-manual-a-fronteira-e-a-configuracao-do-repositorio-vs-o-plano-da-conta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automático vs. manual — a fronteira é a configuração do repositório vs. o plano da conta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seguranca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Segurança
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fluxo-automatizado-de-pr-o-gate-de-qualidade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fluxo automatizado de PR (o gate de qualidade)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Fluxo automatizado de PR (o gate de qualidade)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#depois-de-mudar-a-politica-do-gate-reprocesse-os-prs-abertos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ⚠️ Depois de mudar a política do gate, reprocesse os PRs abertos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prs-mesclados-por-bot-e-o-reconciliador" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PRs mesclados por bot e o reconciliador
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prs-fechados-sem-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PRs fechados sem merge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-gate-do-ledger-de-trabalho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O gate do ledger de trabalho
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#registrando-um-novo-modulo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registrando um novo módulo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releasing-1-0-0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lançando a 1.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../incidents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incidentes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#preparando-o-ambiente-de-desenvolvimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preparando o ambiente de desenvolvimento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testes-e-lint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testes e lint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verificando-o-pacote-construido" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificando o pacote construído
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#publicando-a-documentacao-versionada-via-mike" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Publicando a documentação (versionada, via mike)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Publicando a documentação (versionada, via mike)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuracao-unica-do-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuração única do Pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pull-requests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pull requests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lancamento-de-versoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lançamento de versões
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lançamento de versões">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuracao-do-mantenedor-trusted-publisher-uma-vez-antes-do-primeiro-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuração do mantenedor — trusted publisher (uma vez, antes do primeiro release)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#publicando-a-documentacao-primeiro-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Publicando a documentação — primeiro release
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#escolhendo-os-destinos-de-publicacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escolhendo os destinos de publicação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aplicando-a-identidade-visual-ao-site-de-documentacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Aplicando a identidade visual ao site de documentação
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#protecao-e-seguranca-do-repositorio-uma-vez-via-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proteção e segurança do repositório (uma vez, via script)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Proteção e segurança do repositório (uma vez, via script)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-ruleset-pr-quality-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O ruleset pr-quality-gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#automatico-vs-manual-a-fronteira-e-a-configuracao-do-repositorio-vs-o-plano-da-conta" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Automático vs. manual — a fronteira é a configuração do repositório vs. o plano da conta
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seguranca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Segurança
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fluxo-automatizado-de-pr-o-gate-de-qualidade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fluxo automatizado de PR (o gate de qualidade)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Fluxo automatizado de PR (o gate de qualidade)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#depois-de-mudar-a-politica-do-gate-reprocesse-os-prs-abertos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ⚠️ Depois de mudar a política do gate, reprocesse os PRs abertos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prs-mesclados-por-bot-e-o-reconciliador" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PRs mesclados por bot e o reconciliador
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#prs-fechados-sem-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PRs fechados sem merge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-gate-do-ledger-de-trabalho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O gate do ledger de trabalho
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#registrando-um-novo-modulo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Registrando um novo módulo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="contribuindo"><strong>Contribuindo</strong><a class="headerlink" href="#contribuindo" title="Permanent link">&para;</a></h1>
+<p>Tudo o que você precisa para desenvolver, testar e lançar esta biblioteca.</p>
+<blockquote>
+<p><strong>Veja também:</strong> <a href="../usage/">Uso</a> · <a href="../api/">Referência da API</a> · o <code>CONTRIBUTING.md</code> na
+raiz do repositório guarda a política oficial de branches/PRs e de mensagens de commit.</p>
+</blockquote>
+<hr />
+<h2 id="preparando-o-ambiente-de-desenvolvimento">Preparando o ambiente de desenvolvimento<a class="headerlink" href="#preparando-o-ambiente-de-desenvolvimento" title="Permanent link">&para;</a></h2>
+<p>O <code>poe</code> é uma dependência de desenvolvimento, então só existe depois que o virtualenv existe. Faça o
+bootstrap primeiro pelo ponto de entrada em shell. Nesse primeiro bootstrap use um shell comum (não
+dentro de <code>poetry run</code>, do <code>poe</code> ou de um venv ativado); depois use <code>poetry run poe</code> para o resto:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bash<span class="w"> </span>bin/venv.sh<span class="w">      </span><span class="c1"># create the Poetry venv + install deps, poethepoet included</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>poetry<span class="w"> </span>run<span class="w"> </span>poe<span class="w"> </span>init<span class="w">   </span><span class="c1"># .env (when the tier ships one), venv, git hooks, GitHub helpers</span>
+</span></code></pre></div>
+<p>Se o <code>poetry</code> não estiver no <code>PATH</code>, <code>bash bin/poe_exec.sh &lt;task&gt;</code> faz o mesmo: ele encontra o
+<code>poe</code> do venv sem depender do <code>poetry</code> e monta o bundle de CAs corporativas quando
+<code>bin/corporate_ca.pem</code> existe. Veja a tabela "<code>poetry run poe</code> ou <code>bash bin/poe_exec.sh</code>?" no README.</p>
+<p>O <code>init</code> compõe <code>ensure_env</code> (cria o <code>.env</code>; aqui é apenas uma linha informativa, já que uma
+biblioteca não traz <code>.env.example</code>), <code>venv</code> (cria o virtualenv do Poetry e instala <strong>todas</strong> as
+dependências, incluindo dev + docs) e <code>precommit</code> (instala os hooks do git). O Poetry é instalado
+automaticamente se estiver ausente. Rodar <code>venv</code> de novo de dentro do virtualenv do projeto é
+seguro: ele faz o bootstrap a partir de um interpretador base e se recusa a apagar o <code>.venv</code> que
+está em uso.</p>
+<h2 id="testes-e-lint">Testes e lint<a class="headerlink" href="#testes-e-lint" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>poe<span class="w"> </span>unit_tests<span class="w">          </span><span class="c1"># poetry run pytest tests/unit/</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>poe<span class="w"> </span>integration_tests<span class="w">   </span><span class="c1"># poetry run pytest tests/integration/</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>poe<span class="w"> </span>lint<span class="w">                </span><span class="c1"># ruff + mypy + codespell + pydocstyle + shell/sql/yaml gates</span>
+</span></code></pre></div>
+<p>O CI roda os mesmos gates em todo pull request; mantenha-os verdes localmente antes de enviar.</p>
+<h2 id="verificando-o-pacote-construido">Verificando o pacote construído<a class="headerlink" href="#verificando-o-pacote-construido" title="Permanent link">&para;</a></h2>
+<p>Antes de abrir um PR de release, confirme que o wheel realmente é construído e importado — isso
+pega erros de empacotamento (um <code>__init__</code> ausente, um subpacote <code>_internal/</code> não incluído) que os
+testes sobre a árvore de código-fonte nunca revelam:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>poe<span class="w"> </span>install_dist_locally<span class="w">    </span><span class="c1"># python -m build → install → smoke-import → report the built wheel</span>
+</span></code></pre></div>
+<h2 id="publicando-a-documentacao-versionada-via-mike">Publicando a documentação (versionada, via mike)<a class="headerlink" href="#publicando-a-documentacao-versionada-via-mike" title="Permanent link">&para;</a></h2>
+<p>O site publicado é <strong>versionado</strong>: quem usa uma versão antiga lê a documentação <em>daquela
+versão</em>, não a do HEAD. O <a href="https://github.com/jimporter/mike">mike</a> mantém a árvore de versões
+na branch <code>gh-pages</code> e o MkDocs-Material exibe o seletor de versão.</p>
+<p>Dois workflows dividem o trabalho:</p>
+<table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th>Gatilho</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Docs - Strict Build Check</code> (<code>docs.yml</code>)</td>
+<td>todo push + PR</td>
+<td>apenas <code>mkdocs build --strict</code> — pega links e nav quebrados antes de um release. <strong>Nunca publica.</strong></td>
+</tr>
+<tr>
+<td><code>Release to PyPI</code> (<code>release-pypi.yaml</code>)</td>
+<td>release manual</td>
+<td>depois que a publicação no PyPI dá certo, publica a versão lançada com <code>mike deploy --update-aliases &lt;X.Y&gt; latest</code></td>
+</tr>
+</tbody>
+</table>
+<p>Como a publicação roda <strong>depois</strong> do lançamento, o site só anuncia versões que de fato foram
+entregues. Observações:</p>
+<ul>
+<li><strong>A granularidade é <code>X.Y</code></strong> — <code>1.4.2</code> e <code>1.4.7</code> compartilham a entrada <code>1.4</code>; o alias <code>latest</code>
+  sempre acompanha o release mais novo e é a versão padrão de entrada.</li>
+<li><strong>Pré-releases nunca movem o <code>latest</code></strong> — uma versão com sufixo (<code>1.2.3rc1</code>) é construída e
+  publicada, mas o job de publicação da documentação é pulado.</li>
+</ul>
+<h3 id="configuracao-unica-do-pages">Configuração única do Pages<a class="headerlink" href="#configuracao-unica-do-pages" title="Permanent link">&para;</a></h3>
+<p>O mike publica a partir da <strong>branch <code>gh-pages</code></strong>, então o Pages precisa estar em <em>Deploy from a
+branch → gh-pages</em>. O <code>GITHUB_TOKEN</code> do workflow não consegue alterar isso (é um token de GitHub
+App sem direitos de administrador do repositório), então faça com a sua própria autenticação do
+<code>gh</code>:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>poe<span class="w"> </span>enable_pages
+</span></code></pre></div>
+<p>Isso já roda dentro do <code>poe init</code> (depois do bootstrap) e é <strong>idempotente e não bloqueante</strong> —
+ele avisa e segue em frente se o <code>gh</code> estiver ausente ou sem autenticação, se nenhum remoto for
+resolvido ou se você não for administrador do repositório (um fork), então nunca quebra o <code>init</code>.</p>
+<p><strong>A ordem importa:</strong> a branch <code>gh-pages</code> não existe até que o primeiro deploy de release a crie.
+Até lá, o <code>enable_pages</code> deliberadamente deixa o Pages intocado (para que o site nunca aponte
+para uma branch vazia) e avisa para rodá-lo de novo. Portanto: corte o primeiro release e depois
+rode <code>poe enable_pages</code> uma vez. Alternativa manual: <em>Settings → Pages → Build and deployment →
+Source: Deploy from a branch → <code>gh-pages</code> / <code>/</code></em>.</p>
+<h2 id="pull-requests">Pull requests<a class="headerlink" href="#pull-requests" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Abra primeiro uma issue, usando o template de issue do repositório. Diga o que você quer mudar
+   e por quê, e liste os arquivos que serão tocados. Para trabalhos não triviais, espere a issue
+   ser aceita antes de escrever código.</li>
+<li>Crie a branch a partir da branch padrão como <code>&lt;type&gt;/&lt;issue-number&gt;-&lt;slug&gt;</code> (por exemplo,
+   <code>feat/42-user-authentication</code>), seguindo a política de prefixos (<code>feat/…</code>, <code>fix/…</code>, …).</li>
+<li>Coloque <code>Closes #&lt;N&gt;</code> no corpo do PR para que a issue feche quando o PR for mesclado.</li>
+<li>Preencha o template de PR por completo.</li>
+<li>Garanta que as verificações do CI (testes, lint, build da documentação) passem — elas são o
+   gate de merge.</li>
+</ol>
+<p><a id="releasing"></a></p>
+<h2 id="lancamento-de-versoes">Lançamento de versões<a class="headerlink" href="#lancamento-de-versoes" title="Permanent link">&para;</a></h2>
+<p>Os lançamentos são <strong>guiados por tag e sem segredos</strong> quando o projeto está conectado a um remoto
+do GitHub:</p>
+<ul>
+<li>A versão é a <strong>tag do git</strong> (via <code>poetry-dynamic-versioning</code>); o <code>pyproject.toml</code> guarda um
+  valor provisório <code>0.0.0</code>. Não o edite à mão. Dispare um release pela aba Actions
+  (<code>Release to PyPI</code> / <code>Release to Test PyPI</code>, <code>workflow_dispatch</code> com a versão) ou enviando uma
+  tag <code>vX.Y.Z</code>.</li>
+<li>A versão publicada é derivada da última tag do git no formato <code>vX.Y.Z</code>. Em uma tag exata o
+  build é limpo (<code>0.2.0</code>); builds fora de uma tag recebem uma versão de desenvolvimento PEP 440.
+  Os workflows de release passam <code>POETRY_DYNAMIC_VERSIONING_BYPASS</code> para construir uma versão
+  específica. Construa com <code>python -m build</code> (um frontend PEP 517).</li>
+<li>Uma <code>version</code> editada à mão falha no hook de pre-commit <code>dynamic-version-stub</code>
+  (<code>bin/check_dynamic_version_stub.py</code>): ela contradiz a tag e o índice de pacotes. O hook não faz
+  nada em projetos que não habilitam o <code>poetry-dynamic-versioning</code>.</li>
+<li>O workflow de release roda a <strong>suíte de testes completa</strong> como gate obrigatório, constrói com
+  <code>python -m build</code> e publica por <strong>OIDC trusted publishing</strong> (<code>pypa/gh-action-pypi-publish</code>) —
+  nenhum segredo de token é necessário.</li>
+<li>O changelog é regenerado a partir das tags no momento do release/build (<code>poe changelog</code>
+  localmente); o CI nunca faz commit do <code>CHANGELOG.md</code> na branch padrão protegida.</li>
+</ul>
+<h3 id="configuracao-do-mantenedor-trusted-publisher-uma-vez-antes-do-primeiro-release">Configuração do mantenedor — trusted publisher (uma vez, antes do primeiro release)<a class="headerlink" href="#configuracao-do-mantenedor-trusted-publisher-uma-vez-antes-do-primeiro-release" title="Permanent link">&para;</a></h3>
+<p>Registre um <strong>trusted publisher</strong> no <a href="https://pypi.org">pypi.org</a> <strong>e</strong> no
+<a href="https://test.pypi.org">test.pypi.org</a>. Cada campo precisa coincidir exatamente com o workflow,
+ou o upload falha com um opaco <code>invalid-publisher</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Owner / repository</td>
+<td>o seu <code>&lt;owner&gt;</code> / <code>&lt;repo&gt;</code> do GitHub</td>
+</tr>
+<tr>
+<td>Nome do arquivo do workflow</td>
+<td><code>release-pypi.yaml</code> (PyPI) / <code>release-test-pypi.yaml</code> (Test PyPI)</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td><code>release-pypi</code> / <code>release-test-pypi</code></td>
+</tr>
+<tr>
+<td><strong>Project Name</strong> no PyPI</td>
+<td>deve ser igual ao nome da distribuição (<code>name</code> no <code>pyproject.toml</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>A etapa de GitHub Release existe apenas no <code>release-pypi.yaml</code>, não no workflow do Test PyPI, então uma mudança nela nunca é ensaiada; compare os dois workflows ao editar qualquer um deles.</p>
+<p>No primeiro upload o projeto ainda não existe — registre um <strong>pending publisher</strong> no nível da
+conta (não nas configurações de um projeto existente). Publicar a partir de um notebook, em vez do
+CI, é o único caso que ainda exige um token de API; o OIDC funciona apenas no GitHub Actions.</p>
+<h3 id="publicando-a-documentacao-primeiro-release">Publicando a documentação — primeiro release<a class="headerlink" href="#publicando-a-documentacao-primeiro-release" title="Permanent link">&para;</a></h3>
+<p>A primeira execução de <code>release-pypi.yaml</code> cria a branch <code>gh-pages</code> com <code>mike deploy</code>.
+O <code>GITHUB_TOKEN</code> não consegue definir a origem do Pages (o endpoint exige direitos de
+administrador do repositório), então o job <code>deploy_docs</code> imprime a solução no resumo do job. Rode
+<code>poe enable_pages</code> uma vez, como administrador do repositório, depois disso.</p>
+<h3 id="escolhendo-os-destinos-de-publicacao">Escolhendo os destinos de publicação<a class="headerlink" href="#escolhendo-os-destinos-de-publicacao" title="Permanent link">&para;</a></h3>
+<p>O scaffold liga os workflows de release ao registro público oficial (PyPI) e a um registro de
+homologação (Test PyPI). Para publicar em uma fonte <strong>privada / não oficial</strong> — uma fonte git
+(<code>pip install git+https://…</code>), um índice PEP 503 privado ou (em ecossistemas que suportam) o GitHub
+Packages — configure a fonte do lado do consumidor no <code>pyproject.toml</code> com uma proteção de
+prioridade explícita contra confusão de dependências (<code>priority = "explicit"</code> do <code>poetry</code>;
+<code>pip --index-url</code>, nunca <code>--extra-index-url</code>).</p>
+<h2 id="aplicando-a-identidade-visual-ao-site-de-documentacao">Aplicando a identidade visual ao site de documentação<a class="headerlink" href="#aplicando-a-identidade-visual-ao-site-de-documentacao" title="Permanent link">&para;</a></h2>
+<p>O scaffold traz uma imagem de marca <strong>provisória</strong> em <code>docs/assets/logo.png</code>, ligada como
+logo/favicon do cabeçalho (<code>theme.logo</code> / <code>theme.favicon</code> no <code>mkdocs.yml</code>) e como imagem de
+destaque em <code>docs/index.md</code>. Para aplicar a sua marca:</p>
+<ol>
+<li>Troque <code>docs/assets/logo.png</code> pelo seu próprio arquivo (mantenha o nome do arquivo ou atualize
+   os dois caminhos no <code>mkdocs.yml</code> e a tag <code>&lt;img&gt;</code> em <code>docs/index.md</code>).</li>
+<li>Ajuste tamanho, posição e borda diretamente na tag <code>&lt;img&gt;</code> — <code>width="200"</code> (escala),
+   <code>align="right"</code> (posição) e <code>style="border-radius: 15px;"</code> (arredondamento) — em
+   <code>docs/index.md</code>.</li>
+<li>Defina a cor do cabeçalho em <code>docs/stylesheets/brand.css</code> (<code>--md-primary-fg-color</code>, mais a
+   variante <code>slate</code> para o modo escuro) para combinar com o seu logo.</li>
+</ol>
+<h2 id="protecao-e-seguranca-do-repositorio-uma-vez-via-script">Proteção e segurança do repositório (uma vez, via script)<a class="headerlink" href="#protecao-e-seguranca-do-repositorio-uma-vez-via-script" title="Permanent link">&para;</a></h2>
+<p>O <code>poe init</code> roda três helpers que exigem permissão de administrador. Eles são <strong>idempotentes e
+não bloqueantes</strong>: sem <code>gh</code>, sem autenticação, sem remoto do GitHub ou sem direitos de
+administrador, eles avisam e pulam, então o <code>init</code> ainda termina para colaboradores e para
+scaffolds offline. Rode qualquer um deles isoladamente depois:</p>
+<table>
+<thead>
+<tr>
+<th>Alvo</th>
+<th>O que provisiona</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>poe enable_pages</code></td>
+<td>Origem do GitHub Pages (branch gh-pages para documentação versionada, senão Actions)</td>
+</tr>
+<tr>
+<td><code>poe enable_repo_rules</code></td>
+<td>O ruleset de branch <code>pr-quality-gate</code> + as configurações de merge de que o gate de PR precisa</td>
+</tr>
+<tr>
+<td><code>poe enable_security</code></td>
+<td>Relato privado de vulnerabilidades, alertas do Dependabot, atualizações de segurança do Dependabot</td>
+</tr>
+</tbody>
+</table>
+<h3 id="o-ruleset-pr-quality-gate">O ruleset <code>pr-quality-gate</code><a class="headerlink" href="#o-ruleset-pr-quality-gate" title="Permanent link">&para;</a></h3>
+<p>Aplicado a <code>~DEFAULT_BRANCH</code> (essa referência sobrevive a uma troca de nome da branch) e
+localizado <strong>pelo nome</strong>, para que uma nova execução atualize no lugar em vez de criar uma
+duplicata:</p>
+<table>
+<thead>
+<tr>
+<th>Regra</th>
+<th>Configuração</th>
+<th>Por quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pull_request</code></td>
+<td><code>required_approving_review_count: 0</code></td>
+<td>⚠️ <strong>Precisa ser 0.</strong> O GitHub proíbe aprovar o próprio PR, então qualquer valor ≥ 1 impede um mantenedor solo de mesclar o próprio trabalho. Zero ainda obriga toda mudança a passar por um PR — essa é a verdadeira proteção.</td>
+</tr>
+<tr>
+<td><code>pull_request</code></td>
+<td><code>required_review_thread_resolution: true</code></td>
+<td>Torna os comentários de revisão <strong>vinculantes</strong>: uma thread não resolvida bloqueia o merge em vez de ser decorativa.</td>
+</tr>
+<tr>
+<td><code>code_scanning</code></td>
+<td>CodeQL, segurança <code>high_or_higher</code>, alertas <code>errors</code></td>
+<td>Os alertas ficam em <code>errors</code>: <code>errors_and_warnings</code>/<code>all</code> passam a bloquear merges por consultas estilísticas, duplicando ruff/mypy com ruído.</td>
+</tr>
+<tr>
+<td><code>copilot_code_review</code></td>
+<td><code>review_on_push: true</code></td>
+<td>É um <strong>tipo de regra próprio</strong> — não um parâmetro de <code>pull_request</code> (isso retorna HTTP 422 e faz o recurso parecer exclusivo da interface).</td>
+</tr>
+<tr>
+<td><code>non_fast_forward</code>, <code>deletion</code></td>
+<td>ligadas</td>
+<td>Sem force-push e sem exclusão de branch na branch padrão.</td>
+</tr>
+<tr>
+<td><code>required_status_checks</code></td>
+<td><strong>vazio por padrão</strong></td>
+<td>⚠️ Deliberado. Uma verificação obrigatória cujo nome nunca é reportado bloqueia <strong>todo</strong> PR para sempre. Preencha <code>REQUIRED_CHECKS</code> em <code>bin/enable_repo_rules.sh</code> a partir de um PR real — <code>gh api repos/:owner/:repo/commits/&lt;sha&gt;/check-runs --jq ".check_runs[].name"</code> — e rode de novo.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Deliberadamente não habilitados:</strong> <em>Require code quality results</em> (severidade subjetiva de IA no
+caminho do merge — ruff, mypy e os gates <code>bin/check_*.py</code> já garantem a qualidade de forma
+determinística) e <em>Restrict code coverage</em> (preview; o piso tem fonte única em <code>fail_under</code> no
+<code>.coveragerc</code>).</p>
+<h3 id="automatico-vs-manual-a-fronteira-e-a-configuracao-do-repositorio-vs-o-plano-da-conta">Automático vs. manual — a fronteira é a configuração do repositório vs. o plano da conta<a class="headerlink" href="#automatico-vs-manual-a-fronteira-e-a-configuracao-do-repositorio-vs-o-plano-da-conta" title="Permanent link">&para;</a></h3>
+<p><strong>Nada aqui exige um clique.</strong> Toda configuração de <em>repositório</em> acima é feita por script. O que
+<strong>não</strong> dá para automatizar é o direito de uso da sua <em>conta</em>: a regra <code>copilot_code_review</code> só
+dispara se o autor tiver acesso à revisão de código do Copilot, e <strong>a revisão de código não faz
+parte do Copilot Free</strong>. Sem um plano qualificado, a regra fica corretamente configurada e
+<strong>inerte</strong> — nenhuma revisão aparece e nada dá erro. Esse silêncio é a armadilha, porque o JSON do
+ruleset parece perfeito nos dois casos.</p>
+<p>Toda outra regra (PR obrigatório, CI verde, CodeQL limpo) funciona independentemente de qualquer
+plano do Copilot, então vale a pena aplicar o ruleset incondicionalmente. O Copilot Pro é gratuito
+para estudantes, professores e mantenedores de projetos open source populares verificados.</p>
+<blockquote>
+<p><strong>Não</strong> diagnostique isso com <code>gh api user/copilot_billing</code> → 404: esse endpoint serve ao
+gerenciamento de assentos de organizações/empresas e retorna 404 para uma conta pessoal mesmo
+com o Copilot Free ativo.</p>
+</blockquote>
+<h3 id="seguranca">Segurança<a class="headerlink" href="#seguranca" title="Permanent link">&para;</a></h3>
+<p>O <code>SECURITY.md</code> na raiz do repositório é detectado automaticamente pelo GitHub (sem chamada de
+API) e muda a <em>Security policy</em> para Enabled; o <code>poe enable_security</code> liga a entrada de relatos
+privados correspondente, além dos alertas e das atualizações de segurança do Dependabot. Os
+aumentos de versão comuns são separados — veja <code>.github/dependabot.yml</code>, que usa
+<code>versioning-strategy: lockfile-only</code> para atualizar o <code>poetry.lock</code> (mantendo o CI honesto sobre o
+que os consumidores instalam) sem nunca reescrever as faixas do seu <code>pyproject</code>.</p>
+<h2 id="fluxo-automatizado-de-pr-o-gate-de-qualidade">Fluxo automatizado de PR (o gate de qualidade)<a class="headerlink" href="#fluxo-automatizado-de-pr-o-gate-de-qualidade" title="Permanent link">&para;</a></h2>
+<p>Todo PR é classificado pelo <code>bin/pr_gate.py</code> (workflow <code>pr-gate.yml</code>), que o rotula, publica um
+único comentário fixo com uma tabela de status por eixo e entrega as <strong>classes seguras</strong> ao
+auto-merge nativo do GitHub. Duas regras são todo o desenho:</p>
+<p><strong>Classificado por CAMINHO, nunca pelo tamanho do diff.</strong> A mudança perigosa é <em>semântica</em>, não
+grande: a edição de um único caractere em uma constante de schema/contrato é o menor diff possível
+e o mais perigoso — e todos os testes continuam passando, porque os testes afirmam o contrato que
+foi escrito. Então o tamanho nunca decide a elegibilidade; os caminhos alterados decidem. (O único
+lugar em que o tamanho ainda importa — um diff <code>XL</code> é vetado — é <strong>dispensado para um diff apenas
+de lockfile</strong>, cuja contagem de linhas acompanha quantos hashes de dependência mudaram, não o
+risco.)</p>
+<table>
+<thead>
+<tr>
+<th>Classe de risco</th>
+<th>Caminhos</th>
+<th>Auto-merge?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src</code></td>
+<td><code>src/</code></td>
+<td>❌ define o que significa "passar"</td>
+</tr>
+<tr>
+<td><code>tests</code></td>
+<td><code>tests/</code></td>
+<td>❌ define o que significa "passar"</td>
+</tr>
+<tr>
+<td><code>other</code></td>
+<td>qualquer caminho não reconhecido</td>
+<td>❌ desconhecido = inseguro (negar por padrão)</td>
+</tr>
+<tr>
+<td><code>ci</code></td>
+<td><code>.github/</code>, <code>bin/</code>, <code>Makefile</code>, <code>tasks.sh</code>, <code>.pre-commit-config.yaml</code></td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>deps</code></td>
+<td><code>pyproject.toml</code>, <code>poetry.lock</code>, <code>requirements.txt</code></td>
+<td>✅ (a suíte de testes é o gate)</td>
+</tr>
+<tr>
+<td><code>docs</code></td>
+<td><code>docs/</code>, <code>mkdocs.yml</code>, <code>README.md</code>, <code>CHANGELOG.md</code>, …</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<p><strong>O consentimento é opt-OUT.</strong> As classes seguras entram por auto-merge <strong>sem nenhum label</strong>;
+adicione <code>do-not-merge</code> para forçar um merge humano. O auto-merge nativo <strong>não contorna nada</strong> — o
+GitHub segura o merge até que toda verificação obrigatória do ruleset esteja verde, então o gate só
+decide a <em>elegibilidade</em>, nunca <em>se passou</em>.</p>
+<p>Edite a tabela de risco (a constante <code>RISK_PATHS</code>) em <code>bin/pr_gate.py</code> para o layout real do seu
+projeto.</p>
+<h3 id="depois-de-mudar-a-politica-do-gate-reprocesse-os-prs-abertos">⚠️ Depois de mudar a política do gate, reprocesse os PRs abertos<a class="headerlink" href="#depois-de-mudar-a-politica-do-gate-reprocesse-os-prs-abertos" title="Permanent link">&para;</a></h3>
+<p>O gate roda em eventos <code>pull_request</code>, então um PR que <strong>já estava aberto</strong> quando você mudou a
+política (as regras de classificação/consentimento em <code>pr_gate.py</code>, ou <code>allow_auto_merge</code> /
+<code>delete_branch_on_merge</code>) <strong>nunca é reavaliado</strong> — ele mantém os labels e o estado de auto-merge
+que recebeu sob as regras antigas até que algum evento novo o toque. Isso não é um bug; o gate
+simplesmente nunca rodou de novo. Então, depois de mesclar uma mudança de política, rode o
+reprocessamento:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>pr-gate.yml<span class="w"> </span>-f<span class="w"> </span><span class="nv">backfill</span><span class="o">=</span><span class="nb">true</span><span class="w">   </span><span class="c1"># re-evaluates every open PR</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1"># for a Dependabot PR, `gh pr comment &lt;n&gt; --body "@dependabot rebase"` also works</span>
+</span></code></pre></div>
+<h3 id="prs-mesclados-por-bot-e-o-reconciliador">PRs mesclados por bot e o reconciliador<a class="headerlink" href="#prs-mesclados-por-bot-e-o-reconciliador" title="Permanent link">&para;</a></h3>
+<p>Um PR mesclado pelo <strong>auto-merge nativo</strong> (uma ação de bot) <strong>não</strong> fecha a issue vinculada e
+<strong>não</strong> apaga a sua branch, mesmo com <code>delete_branch_on_merge</code> ligado — ações executadas por bots
+são deliberadamente inertes para evitar recursão de automação. O <code>pr-reconcile.yml</code> corrige as
+duas coisas: ele fecha as issues <code>Closes #N</code> e apaga a branch de origem dos PRs mesclados. A sua
+<strong>execução diária agendada é a correção de fato</strong> — eventos agendados são isentos da supressão de
+"nenhuma nova execução de workflow" que também engole o caminho rápido <code>pull_request: [closed]</code>
+no merge de um bot. A latência é de até um dia; esse é o custo aceito de não precisar de um
+personal access token.</p>
+<h3 id="prs-fechados-sem-merge">PRs fechados sem merge<a class="headerlink" href="#prs-fechados-sem-merge" title="Permanent link">&para;</a></h3>
+<p>O <code>delete_branch_on_merge</code> nunca dispara para um PR <strong>fechado sem merge</strong>, então a sua branch
+ficaria acumulada no <code>origin</code>. O <code>delete-closed-pr-branch.yml</code> apaga a branch de origem de um PR do
+mesmo repositório fechado sem merge, e só quando todas as proteções valem; uma branch pulada é
+nomeada com o motivo no resumo do job:</p>
+<ul>
+<li>o PR é deste repositório, nunca de um fork;</li>
+<li>a branch é de vida curta, no formato <code>&lt;type&gt;/&lt;N&gt;-&lt;slug&gt;</code> (o padrão que <code>bin/check_pr_policy.sh</code>
+  impõe), então <code>develop</code>, <code>release/*</code>, <code>dependabot/*</code> e <code>renovate/*</code> nunca são tocadas;</li>
+<li>ela não é a branch padrão nem a branch base do próprio PR;</li>
+<li>nenhum outro PR aberto a usa como base ou como origem (um PR empilhado, ou um segundo PR da
+  mesma origem, seria fechado pela exclusão); uma resposta ilegível conta como "em uso";</li>
+<li>o GitHub informa que ela não é protegida, e um estado de proteção ilegível conta como
+  protegida;</li>
+<li>o nome usa apenas letras, dígitos e <code>._/-</code>, e a ponta dela ainda é a origem do PR quando lida
+  imediatamente antes da exclusão.</li>
+</ul>
+<p>As verificações e a exclusão são chamadas de API separadas e a API de refs não tem
+compare-and-delete, então um push, ou um PR aberto a partir da branch ou contra ela, nesse
+intervalo é coberto apenas pelo caminho de restauração abaixo.</p>
+<p>Nada se perde: o resumo do job nomeia a ref apagada e o seu sha, e a página do PR oferece
+<strong>Restore branch</strong> (ou, a partir de um clone que tenha o commit,
+<code>git push origin &lt;sha&gt;:refs/heads/&lt;branch&gt;</code>). Um PR cuja branch foi apagada só pode ser reaberto
+depois de <strong>Restore branch</strong>. Uma recusa do ruleset é reportada como "mantida" (verde); qualquer
+outro erro inesperado de API faz o job falhar. O arquivo do workflow é lido da merge ref do PR,
+então quem tem escrita no mesmo repositório pode executar código com <code>contents: write</code> editando-o;
+isso não acrescenta privilégio, já que essa pessoa já pode fazer push.</p>
+<p>Limites conhecidos. O GitHub não roda workflows de <code>pull_request</code> enquanto o PR tem conflito de
+merge, então um PR com conflito fechado sem merge mantém a sua branch; apague-a à mão. O script é
+obtido por checkout da branch padrão, enquanto o YAML do workflow vem da merge ref do PR, então um
+repositório cuja branch padrão ainda não contém <code>bin/delete_closed_pr_branch.sh</code> faz esse job
+falhar até que contenha.</p>
+<h3 id="o-gate-do-ledger-de-trabalho">O gate do ledger de trabalho<a class="headerlink" href="#o-gate-do-ledger-de-trabalho" title="Permanent link">&para;</a></h3>
+<p>O <code>bin/check_backlog_ledger.py</code> (pre-commit + CI) reprova uma branch que toca <code>src/</code> ou caminhos de
+CI mas não adiciona um ledger <code>.specs/backlog/&lt;kebab&gt;_YYYYMMDD_HHMMSS.md</code> com um checklist <code>- [ ]</code>
+— tornando a convenção de ledger de trabalho por branch estrutural, em vez de algo que você
+precisa lembrar. Branches rotineiras só de docs, dependências ou testes não precisam de nenhum.</p>
+<h3 id="registrando-um-novo-modulo">Registrando um novo módulo<a class="headerlink" href="#registrando-um-novo-modulo" title="Permanent link">&para;</a></h3>
+<p>Adicione a importação em <code>src/&lt;package&gt;/__init__.py</code> e o nome em <code>__all__</code>, cada um em posição
+ordenada e uma entrada por linha. Nunca escreva um número ao lado de um substantivo contável no
+README ou na documentação. Assim, dois PRs paralelos tocam linhas diferentes e mesclam sem
+conflito; o <code>bin/check_registry_order.py</code> (parte do <code>poe lint</code>) impõe a ordem e a ausência de
+contagens.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Unofficial, community library. Not affiliated with or endorsed by ANBIMA. Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>. Logo photo by aboodi vesakaran via <a href="https://www.pexels.com/photo/13694827/">Pexels</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
