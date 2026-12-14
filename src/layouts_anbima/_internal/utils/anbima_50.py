@@ -54,14 +54,15 @@ TUPLE_REPORT_CHILDREN = (
     "Pgntn",
     "StmtGnlDtls",
     "AcctOwnr",
-    "SfkpgAcct",
     "AcctSvcr",
+    "SfkpgAcct",
+    "IntrmyInf",
     "BalForAcct",
     "SubAcctDtls",
     "AcctBaseCcyTtlAmts",
-    "SplmtryData",
+    "AltrnRptgCcyTtlAmts",
 )
-TUPLE_SUB_ACCOUNT_CHILDREN = ("SfkpgAcct", "ActvtyInd", "BalForSubAcct", "SplmtryData")
+TUPLE_SUB_ACCOUNT_CHILDREN = ("AcctOwnr", "SfkpgAcct", "ActvtyInd", "BalForSubAcct")
 DICT_SIDES = {"LONG": "C", "SHRT": "V"}
 DICT_SIDES_INVERSE = {str_side: str_code for str_code, str_side in DICT_SIDES.items()}
 DICT_NAMESPACES = {
@@ -564,13 +565,13 @@ def _read_report(element_report: Element) -> Portfolio:
     A ``StmtDtTm/DtTm`` with a UTC offset keeps the calendar date as written (its first 10
     characters), without converting to UTC.
     """
+    _check_structure(element_report)
     str_data = _first_text(
         element_report, tuple_paths=("StmtGnlDtls/StmtDtTm/Dt", "StmtGnlDtls/StmtDtTm/DtTm")
     )
     dt_posicao = to_date(str_data, str_field="StmtDtTm")
     if dt_posicao is None:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
-    _check_structure(element_report)
     element_header = _find(element_report, str_path="BalForAcct")
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
     str_arquivo = dict_ids.get("TIPOARQUIVO")
@@ -660,7 +661,10 @@ def _check_structure(element_report: Element) -> None:
     list_unknown = _unknown_children(element_report, tuple_known=TUPLE_REPORT_CHILDREN)
     list_unknown += _unknown_in_sub_accounts(element_report)
     if list_unknown:
-        raise ValueError(f"unknown 5.0 element <{list_unknown[0]}> under <{STR_REPORT_TAG}>")
+        raise ValueError(
+            f"unknown 5.0 element(s) {', '.join(f'<{str_tag}>' for str_tag in list_unknown)}"
+            f" under <{STR_REPORT_TAG}>"
+        )
     _check_single_header(element_report)
 
 
@@ -729,13 +733,15 @@ def _position_code(dict_ids: dict[str, str], *, str_bloco: str) -> str | None:
 
 
 @type_checker
-def _level_1(dict_ids: dict[str, str]) -> str:
+def _level_1(dict_ids: dict[str, str], *, str_label: str) -> str:
     """Return the position's ``TABELA NIVEL 1`` code; ``OTHR`` with a warning when it is absent.
 
     Parameters
     ----------
     dict_ids : dict[str, str]
         ``OthrId`` values by type.
+    str_label : str
+        How to name the position in the warning (its ISIN, else its first identifier).
 
     Returns
     -------
@@ -744,9 +750,9 @@ def _level_1(dict_ids: dict[str, str]) -> str:
     """
     if STR_LEVEL_1_TABLE not in dict_ids:
         warnings.warn(
-            f"position has no {STR_LEVEL_1_TABLE}; its type is inferred as OTHR",
+            f"position {str_label} has no {STR_LEVEL_1_TABLE}; its type is inferred as OTHR",
             UserWarning,
-            stacklevel=2,
+            stacklevel=3,
         )
         return "OTHR"
     return dict_ids[STR_LEVEL_1_TABLE]
@@ -767,7 +773,8 @@ def _read_position(element_balance: Element) -> Position:
         The normalised position.
     """
     dict_ids = _other_ids(_find(element_balance, str_path="FinInstrmId"))
-    str_bloco = _level_1(dict_ids)
+    str_isin = _text(element_balance, str_path="FinInstrmId/ISIN")
+    str_bloco = _level_1(dict_ids, str_label=str_isin or next(iter(dict_ids.values()), "?"))
     str_quantidade = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/Unit")
     str_nominal = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/FaceAmt")
     str_date_tag, str_vencimento = next(
