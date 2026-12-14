@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from xml.etree.ElementTree import tostring  # noqa: S405 -- serialising only; parsing is defusedxml
 
-from layouts_anbima._internal.utils.anbima_50 import build_50_root
+from layouts_anbima._internal.utils.anbima_50_writer import build_50_root
 from layouts_anbima._internal.utils.anbima_401 import build_401_root
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio

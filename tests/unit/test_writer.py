@@ -5,6 +5,7 @@ Data is synthetic: the fixture under ``tests/unit/data`` and values built in the
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -43,6 +44,7 @@ def _portfolio(
         nome="FUNDO SINTETICO",
         data_posicao=date(2026, 12, 3),
         patrimonio_liquido=Decimal("1234567.89"),
+        valor_cota=Decimal("1.5"),
         posicoes=tuple_positions,
     )
 
@@ -500,8 +502,8 @@ def test_write_50_reads_back_the_net_asset_and_quota_values() -> None:
     """Net asset value (negative here) and quota value survive a round trip."""
     (cls_back,) = read_portfolios(write_50(_PORTFOLIO_FULL))
     assert (cls_back.patrimonio_liquido, cls_back.valor_cota) == (
-        Decimal("-10.50"),
-        Decimal("1.12345"),
+        _PORTFOLIO_FULL.patrimonio_liquido,
+        _PORTFOLIO_FULL.valor_cota,
     )
 
 
@@ -523,9 +525,15 @@ def test_write_50_writes_the_side_through_the_inverse_of_dict_sides(
 
 
 def test_write_50_rejects_a_side_the_layout_does_not_have() -> None:
-    """``D`` (doado, 4.01 only) has no ``ShrtLngInd``."""
+    """A side other than ``C``, ``V`` and ``D`` has no ``ShrtLngInd``."""
     with pytest.raises(ValueError, match="lado"):
-        _xml_50(cls_position=Position(tipo="LOAN", bloco="LOAN", lado="D"))
+        _xml_50(cls_position=Position(tipo="LOAN", bloco="LOAN", lado="X"))
+
+
+def test_write_50_writes_a_lender_as_long() -> None:
+    """``D`` (doado, 4.01 only): the lender keeps the asset, so it is ``LONG``."""
+    cls_position = Position(tipo="LOAN", bloco="LOAN", lado="D")
+    assert "<doc:ShrtLngInd>LONG</doc:ShrtLngInd>" in _xml_50(cls_position=cls_position)
 
 
 def test_write_50_writes_one_balance_per_position() -> None:
@@ -574,6 +582,8 @@ def test_write_50_writes_a_datetime_position_date_as_a_plain_date() -> None:
         cnpj="11222333000181",
         nome=None,
         data_posicao=datetime(2026, 12, 3, 10, 30),
+        patrimonio_liquido=Decimal("10"),
+        valor_cota=Decimal("1"),
     )
     assert "<hdr:CreDt>2026-12-03T00:00:00Z</hdr:CreDt>" in write_50(cls_portfolio).decode()
 
@@ -600,30 +610,52 @@ def test_write_50_round_trips_a_managed_portfolio_owned_by_a_person() -> None:
         cnpj="12345678909",
         nome=None,
         data_posicao=date(2026, 12, 3),
+        patrimonio_liquido=Decimal("10"),
+        valor_cota=Decimal("2.5"),
     )
     assert read_portfolios(write_50(cls_portfolio)) == [cls_portfolio]
 
 
 @pytest.mark.parametrize(
-    "str_tag", ["AcctOwnr", "Desc", "NAVL", "TtlHldgsValOfStmt", "<hdr:Fr>", "SfkpgAcct"]
+    "dict_missing",
+    [
+        {"cnpj": None},
+        {"patrimonio_liquido": None},
+        {"valor_cota": None},
+        {"valor_cota": Decimal("0")},
+    ],
 )
+def test_write_50_refuses_a_portfolio_without_what_the_header_needs(
+    *, dict_missing: dict[str, object]
+) -> None:
+    """The fund header makes the CNPJ, the net asset value and the quota value mandatory.
+
+    Parameters
+    ----------
+    dict_missing : dict[str, object]
+        The portfolio field taken away, or zeroed.
+    """
+    cls_portfolio = replace(_portfolio(), **dict_missing)
+    with pytest.raises(ValueError, match="write_50 needs"):
+        write_50(cls_portfolio)
+
+
+@pytest.mark.parametrize("str_tag", ["<doc:Desc>", "<hdr:Id>", "<doc:Nm>FUNDO"])
 def test_write_50_leaves_out_what_the_portfolio_does_not_have(*, str_tag: str) -> None:
-    """A portfolio with no CNPJ, name, quota or net asset value gets no element for them.
+    """A portfolio with no name, administrator or manager gets no element for them.
 
     Parameters
     ----------
     str_tag : str
         Text that must not appear.
     """
-    cls_portfolio = Portfolio(
-        versao="5.0",
-        tipo_carteira="fundo",
-        cnpj=None,
-        nome=None,
-        data_posicao=date(2026, 12, 3),
-        posicoes=(Position(tipo="CASH", bloco="CASH"),),
-    )
+    cls_portfolio = replace(_portfolio(), nome=None)
     assert str_tag not in write_50(cls_portfolio).decode()
+
+
+def test_write_50_leaves_the_header_parties_empty_when_unknown() -> None:
+    """``Fr`` and ``To`` are mandatory; with no CNPJ they hold an empty ``OrgId``."""
+    assert "<hdr:Fr><hdr:OrgId /></hdr:Fr>" in _xml_50()
 
 
 def test_write_50_rejects_a_non_finite_decimal() -> None:
