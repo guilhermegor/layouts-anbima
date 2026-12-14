@@ -15,7 +15,6 @@ layers:
   utils:
     allow:
       pandas: "the seam layer owns the pandas surface (utils.anbima_reader builds the position frames)"
-      win32com: "Outlook COM automation, wrapped by utils.ms_office.outlook_gateway (Windows only)"
       lxml: "optional xsd extra: XSD validation, imported lazily by utils.anbima_reader.validate_xml"
       defusedxml: "hardened XML parsing at the ingestion trust boundary"
       beartype: "runtime type-checking engine behind utils.typing"
