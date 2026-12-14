@@ -166,7 +166,7 @@ def _missing(dict_values: dict[str, object]) -> list[str]:
     list of str
         The names that have no value.
     """
-    return [str_key for str_key, value in dict_values.items() if value in {None, ""}]
+    return [str_key for str_key, value in dict_values.items() if value is None or value == ""]
 
 
 @type_checker
@@ -874,7 +874,7 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
     return {
         f"{STR_OTHER_ID}{'CNPJ' if bool_fund else 'CNPJTITULAR'}": cls_portfolio.cnpj,
         f"{STR_OTHER_ID}TIPOARQUIVO": DICT_FILE_TYPES_INVERSE.get(
-            cls_portfolio.tipo_carteira or "", cls_portfolio.tipo_carteira
+            cls_portfolio.tipo_carteira or ""
         ),
         "FinInstrmId/Desc": cls_portfolio.nome,
         "AggtBal/ShrtLngInd": "LONG",

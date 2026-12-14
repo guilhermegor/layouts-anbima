@@ -58,31 +58,6 @@ TUPLE_REPORT_CHILDREN = (
 )
 TUPLE_SUB_ACCOUNT_CHILDREN = ("AcctOwnr", "SfkpgAcct", "ActvtyInd", "BalForSubAcct")
 DICT_SIDES = {"LONG": "C", "SHOR": "V"}
-DICT_SIDES_INVERSE = {str_side: str_code for str_code, str_side in DICT_SIDES.items()}
-DICT_NAMESPACES = {
-    "anbima": "http://www.anbima.com.br/SchemaPosicaoAtivos",
-    "doc": "urn:iso:std:iso:20022:tech:xsd:semt.003.001.04",
-    "hdr": "urn:iso:std:iso:20022:tech:xsd:head.001.001.01",
-}
-TUPLE_POSITION_ORDER = (
-    "FinInstrmId",
-    "FinInstrmAttrbts",
-    "AggtBal",
-    "PricDtls",
-    "AcctBaseCcyAmts",
-)
-TUPLE_INSTRUMENT_ORDER = ("ISIN", "OthrId", "Desc")
-DICT_CURRENCY = {"Amt": {"Ccy": "BRL"}}
-DICT_GROUP_ORDER = {"AggtBal": ("ShrtLngInd", "Qty"), "PricDtls": ("Tp", "Val", "ValTp")}
-DICT_ALIASES = {
-    "AggtBal/Qty/Qty/Qty/Unit": "AggtBal/Qty/Qty/Qty/FaceAmt",
-    "AggtBal/Qty/Qty/Qty/FaceAmt": "AggtBal/Qty/Qty/Qty/Unit",
-    "FinInstrmAttrbts/MtrtyDt": "FinInstrmAttrbts/XpryDt",
-    "FinInstrmAttrbts/XpryDt": "FinInstrmAttrbts/MtrtyDt",
-    "PricDtls/Val/Amt": "PricDtls/Tp/Cd",
-    "PricDtls/Tp/Cd": "PricDtls/Val/Amt",
-}
-STR_OTHER_ID = "OthrId:"
 
 
 @type_checker
