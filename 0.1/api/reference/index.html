@@ -773,6 +773,39 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#positiontipo_preco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Position.tipo_preco
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#positionlado-e-o-sinal-do-nocional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Position.lado e o sinal do nocional
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#positionponta_emprestimo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Position.ponta_emprestimo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#positionexposicao" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -788,6 +821,17 @@
     <span class="md-ellipsis">
       
         TUPLE_DERIVATIVE_TYPES
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tuple_price_types-tuple_loan_legs-e-tuple_sides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TUPLE_PRICE_TYPES, TUPLE_LOAN_LEGS e TUPLE_SIDES
       
     </span>
   </a>
@@ -1186,6 +1230,39 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#positiontipo_preco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Position.tipo_preco
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#positionlado-e-o-sinal-do-nocional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Position.lado e o sinal do nocional
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#positionponta_emprestimo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Position.ponta_emprestimo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#positionexposicao" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1201,6 +1278,17 @@
     <span class="md-ellipsis">
       
         TUPLE_DERIVATIVE_TYPES
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tuple_price_types-tuple_loan_legs-e-tuple_sides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TUPLE_PRICE_TYPES, TUPLE_LOAN_LEGS e TUPLE_SIDES
       
     </span>
   </a>
@@ -1313,8 +1401,12 @@ Devolve o documento XML em UTF-8.</p>
   zero); sem eles levanta <code>ValueError</code>. A quantidade de cotas do cabeçalho é o patrimônio líquido
   dividido pelo valor da cota. <code>cnpj_administrador</code> e <code>cnpj_gestor</code> viram <code>Fr</code> e <code>To</code> (vazios
   quando ausentes); <code>cnpj_gestor</code> também vira <code>AcctSvcr</code>.</li>
-<li><code>lado</code> vira <code>ShrtLngInd</code> pelo inverso de <code>DICT_SIDES</code> (<code>C</code> é <code>LONG</code>, <code>V</code> é <code>SHOR</code>); <code>D</code> (doador,
-  só na 4.01) mantém o ativo e sai <code>LONG</code>; qualquer outro valor levanta <code>ValueError</code>.</li>
+<li><code>lado</code> vira <code>ShrtLngInd</code> pelo inverso de <code>DICT_SIDES</code> (<code>C</code> é <code>LONG</code>, <code>V</code> é <code>SHOR</code>); qualquer
+  outro valor levanta <code>ValueError</code>. Uma posição com <code>ponta_emprestimo == "doador"</code> (4.01 <code>D</code>) sai
+  <code>LONG</code>, e <code>lado</code> só pode ser <code>C</code> ou <code>None</code> (um doador <code>V</code> levanta <code>ValueError</code>); com
+  <code>"tomador"</code> (4.01 <code>T</code>), <code>lado</code> é obrigatório, pois o 5.0 não diz se foi mantido ou vendido.</li>
+<li><code>tipo_preco</code> vira o <code>Tp/Cd</code> do <code>PricDtls</code> escrito para <code>preco_unitario</code>; sem <code>tipo_preco</code>, o
+  preço sai <code>MRKT</code>.</li>
 <li><code>valor</code> é escrito em <code>HldgVal/Amt</code> pelo valor absoluto, e <code>Sgn</code> é <code>false</code> quando <code>valor</code> é
   negativo. O sinal vem de <code>valor</code>, nunca de <code>lado</code>.</li>
 <li>Valores financeiros (<code>valor</code>, <code>preco_unitario</code>, <code>valor_cota</code>, <code>patrimonio_liquido</code>,
@@ -1347,9 +1439,40 @@ o validador da ANBIMA.</p>
 <code>posicoes</code> (tupla de <code>Position</code>, na ordem do arquivo).</p>
 <h3 id="position"><code>Position</code><a class="headerlink" href="#position" title="Permanent link">&para;</a></h3>
 <p>Uma posição normalizada entre as versões: <code>tipo</code> (código ANBIMA de nível 1), <code>bloco</code> (origem
-no arquivo), <code>codigo</code>, <code>isin</code>, <code>cnpj</code>, <code>quantidade</code>, <code>preco_unitario</code>, <code>valor</code>, <code>lado</code> (<code>C</code>, <code>V</code> ou,
-na 4.01, <code>D</code>), <code>vencimento</code> e <code>campos</code> (todos os campos crus do bloco). A propriedade <code>is_derivativo</code>
-diz se o <code>tipo</code> está em <code>TUPLE_DERIVATIVE_TYPES</code>.</p>
+no arquivo), <code>codigo</code>, <code>isin</code>, <code>cnpj</code>, <code>quantidade</code>, <code>preco_unitario</code>, <code>tipo_preco</code>, <code>valor</code>,
+<code>lado</code> (<code>C</code> ou <code>V</code>), <code>ponta_emprestimo</code>, <code>vencimento</code> e <code>campos</code> (todos os campos crus do bloco).
+A propriedade <code>is_derivativo</code> diz se o <code>tipo</code> está em <code>TUPLE_DERIVATIVE_TYPES</code>.</p>
+<h3 id="positiontipo_preco"><code>Position.tipo_preco</code><a class="headerlink" href="#positiontipo_preco" title="Permanent link">&para;</a></h3>
+<p>Qual preço <code>preco_unitario</code> guarda, no vocabulário do <code>PricDtls/Tp/Cd</code> da 5.0
+(<code>TUPLE_PRICE_TYPES</code>): <code>MRKT</code> (marcação a mercado), <code>INDC</code> (marcação na curva, também usada em
+compromissadas pré-fixadas), <code>OFFR</code> (PU de compra ou operação; em opções, o prêmio unitário da
+ponta comprada) e <code>BIDE</code> (PU de venda; em opções, o prêmio da ponta vendida). <code>None</code> quando não
+há preço. Qualquer outro valor levanta <code>ValueError</code>.</p>
+<ul>
+<li><strong>5.0:</strong> <code>preco_unitario</code> é o <code>MRKT</code>; sem <code>MRKT</code>, o <code>INDC</code>. Os demais <code>PricDtls</code> (<code>OFFR</code>,
+  <code>BIDE</code>...) ficam em <code>campos</code>, pelo tipo: <code>PricDtls[OFFR]/Val/Amt</code> e, quando o valor tem moeda,
+  <code>PricDtls[OFFR]/Val/Amt@Ccy</code>. Havendo dois <code>PricDtls</code> do mesmo tipo, vale o primeiro.</li>
+<li><strong>4.01:</strong> <code>puposicao</code> é o <code>MRKT</code>; o PU de compra ou operação (<code>pucompra</code>, <code>puoperacao</code>) é o
+  <code>OFFR</code> e só vira <code>preco_unitario</code> quando <code>puposicao</code> está vazio. Os outros campos de PU
+  (<code>puemissao</code>, <code>puvencimento</code>...) não são preço da posição e ficam em <code>campos</code>. A 4.01 não tem
+  <code>INDC</code> nem <code>BIDE</code>: <code>write_401</code> escreve <code>OFFR</code> em <code>pucompra</code> e qualquer outro tipo em <code>puposicao</code>.</li>
+</ul>
+<h3 id="positionlado-e-o-sinal-do-nocional"><code>Position.lado</code> e o sinal do nocional<a class="headerlink" href="#positionlado-e-o-sinal-do-nocional" title="Permanent link">&para;</a></h3>
+<p><code>lado</code> tem um só vocabulário nas duas versões: <code>C</code> (comprado, long) ou <code>V</code> (vendido, short), ou
+<code>None</code> quando o arquivo não diz. Na 5.0 vem de <code>AggtBal/ShrtLngInd</code> (<code>LONG</code> é <code>C</code>, <code>SHOR</code> é <code>V</code>);
+na 4.01, de <code>classeoperacao</code> (<code>C</code> e <code>V</code> passam; qualquer outro código não é lado e fica em
+<code>campos</code>). O nocional é <code>quantidade</code> × <code>preco_unitario</code> × <code>sinal(lado)</code>, com <code>sinal("C") = +1</code> e
+<code>sinal("V") = -1</code> (<code>None</code> conta como <code>+1</code>); <code>exposicao</code> já o traz assim. O sinal vem só do <code>lado</code>: use o módulo de uma <code>quantidade</code> que a fonte traga negativa (o <code>valor</code> de um tomador vendido da 4.01 já vem negativo e não é multiplicado de novo).</p>
+<h3 id="positionponta_emprestimo"><code>Position.ponta_emprestimo</code><a class="headerlink" href="#positionponta_emprestimo" title="Permanent link">&para;</a></h3>
+<p>A ponta de um empréstimo de ativos (<code>TUPLE_LOAN_LEGS</code>): <code>doador</code> (4.01 <code>D</code>) ou <code>tomador</code> (4.01
+<code>T</code>); <code>None</code> fora do empréstimo da 4.01 e para o <code>LOAN</code> da 5.0, cujo arquivo não diz a ponta. O
+<code>D</code> e o <code>T</code> da 4.01 não são lados, então não vão para <code>lado</code>:</p>
+<ul>
+<li>O doador tem o crédito sobre o ativo, então <code>lado</code> é <code>C</code>. O manual 5.0 (Anexo VIII) cala
+  sobre o doador; esta é a leitura da biblioteca.</li>
+<li>O tomador é <code>V</code> quando a quantidade ou o valor da posição é negativo, <code>C</code> quando é positivo, e
+  <code>None</code> quando a fonte não diz (zero, ausente ou sinais discordantes).</li>
+</ul>
 <h3 id="positionexposicao"><code>Position.exposicao</code><a class="headerlink" href="#positionexposicao" title="Permanent link">&para;</a></h3>
 <p>Exposição nocional, em <code>Decimal</code> (contexto de 80 dígitos), com o sinal de <code>valor</code> (negativa para
 a ponta vendida, <code>lado == "V"</code>). Nunca é um palpite: falta de insumo no arquivo dá <code>None</code>.</p>
@@ -1381,6 +1504,9 @@ a ponta vendida, <code>lado == "V"</code>). Nunca é um palpite: falta de insumo
 </table>
 <h3 id="tuple_derivative_types"><code>TUPLE_DERIVATIVE_TYPES</code><a class="headerlink" href="#tuple_derivative_types" title="Permanent link">&para;</a></h3>
 <p>Os códigos de nível 1 tratados como derivativo: <code>FUTU</code>, <code>OPTN</code>, <code>SWAP</code> e <code>FWRD</code>.</p>
+<h3 id="tuple_price_types-tuple_loan_legs-e-tuple_sides"><code>TUPLE_PRICE_TYPES</code>, <code>TUPLE_LOAN_LEGS</code> e <code>TUPLE_SIDES</code><a class="headerlink" href="#tuple_price_types-tuple_loan_legs-e-tuple_sides" title="Permanent link">&para;</a></h3>
+<p>Os valores aceitos por <code>Position.tipo_preco</code> (<code>MRKT</code>, <code>INDC</code>, <code>OFFR</code>, <code>BIDE</code>), por
+<code>Position.ponta_emprestimo</code> (<code>doador</code>, <code>tomador</code>) e por <code>Position.lado</code> (<code>C</code>, <code>V</code>).</p>
 <p>Todo CNPJ (<code>cnpj</code> do portfólio e da posição, <code>cnpj_gestor</code>, <code>cnpj_administrador</code>) sai sem
 máscara, nas duas versões, para que os quadros de posições se juntem por <code>cnpj</code> e <code>cnpj_carteira</code>: 14 caracteres, com o CNPJ
 alfanumérico aceito. O titular de uma <code>carteira</code> pode ser pessoa física: até 11 dígitos é lido
