@@ -464,6 +464,7 @@ def test_exposicao_401_future_is_the_reported_notional() -> None:
         ("2750000.00", "V", "-2750000.00"),
         ("2750000.00", "C", "2750000.00"),
         ("-2750000.00", "V", "-2750000.00"),
+        ("-2750000.00", "C", "2750000.00"),
     ],
 )
 def test_exposicao_401_future_is_signed_by_lado(
