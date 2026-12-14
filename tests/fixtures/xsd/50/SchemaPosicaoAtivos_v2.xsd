@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="UTF-8"?><!-- @formatter:off -->
+<!--
+=======> Versao do arquivo <=======
+ Data: 22/10/2024     Versao:1.3
+ Referencia1: Sistema Galgo - Especificacao de Servicos - Posicao Ativos.doc
+ Referencia2: Manual de Preenchimento - Arquivo de Posição 5.0.pdf
+==================================
+-->
+<schema elementFormDefault="qualified" targetNamespace="http://www.sistemagalgo.com/SchemaPosicaoAtivos" xmlns="http://www.w3.org/2001/XMLSchema"
+  xmlns:Q1="urn:iso:std:iso:20022:tech:xsd:semt.003.001.04"
+  xmlns:Q2="http://www.stianbid.com.br/Common"
+  xmlns:Q3="urn:iso:std:iso:20022:tech:xsd:head.001.001.01"
+  xmlns:posat="http://www.sistemagalgo.com/SchemaPosicaoAtivos">
+  <import namespace="http://www.stianbid.com.br/Common" schemaLocation="SchemaCommon.xsd"/>
+  <import namespace="urn:iso:std:iso:20022:tech:xsd:head.001.001.01" schemaLocation="head.001.001.01.xsd"/>
+  <import namespace="urn:iso:std:iso:20022:tech:xsd:semt.003.001.04"
+    schemaLocation="semt.003.001.04_BR.xsd"/>
+  <annotation>
+    <documentation>Posição de Ativos da Carteira</documentation>
+  </annotation>
+  <!-- @formatter:on -->
+  <complexType name="MessagePosicaoAtivosComplexType">
+    <annotation>
+      <documentation>Posição de Ativos da Carteira</documentation>
+    </annotation>
+    <sequence>
+      <element name="GalgoAssBalStmt" maxOccurs="1" minOccurs="1" type="posat:GalgoAssBalStmtComplexType">
+        <annotation>
+          <documentation>Galgo Assets Balance Statement</documentation>
+        </annotation>
+      </element>
+    </sequence>
+  </complexType>
+  <complexType name="GalgoAssBalStmtComplexType">
+    <annotation>
+      <documentation>Galgo Assets Balance Statement</documentation>
+    </annotation>
+    <sequence>
+      <element name="GalgoHdr" maxOccurs="1" minOccurs="1" type="posat:GalgoHdrComplexType">
+        <annotation>
+          <documentation>Cabeçalho Sistema Galgo</documentation>
+        </annotation>
+      </element>
+      <element name="BsnsMsg" maxOccurs="unbounded" minOccurs="1" type="posat:BsnsMsgComplexType">
+        <annotation>
+          <documentation>Business Message</documentation>
+        </annotation>
+      </element>
+    </sequence>
+  </complexType>
+  <complexType name="GalgoHdrComplexType">
+    <annotation>
+      <documentation>Cabeçalho Sistema Galgo</documentation>
+    </annotation>
+    <sequence>
+      <element name="idMsgSender" maxOccurs="1" minOccurs="1">
+        <annotation>
+          <documentation>Identificador da Mensagem</documentation>
+        </annotation>
+        <simpleType>
+          <restriction base="string">
+            <minLength value="1"/>
+            <maxLength value="256"/>
+          </restriction>
+        </simpleType>
+      </element>
+      <element name="qtElementCount" maxOccurs="1" minOccurs="0" type="long">
+        <annotation>
+          <documentation>Quantidade de elementos</documentation>
+        </annotation>
+      </element>
+      <element name="LastPg" maxOccurs="1" minOccurs="0" type="boolean">
+        <annotation>
+          <documentation>Última Página</documentation>
+        </annotation>
+      </element>
+      <element name="Markers" maxOccurs="1" minOccurs="0" type="posat:MarkersComplexType">
+        <annotation>
+          <documentation>Marcadores</documentation>
+        </annotation>
+      </element>
+    </sequence>
+  </complexType>
+  <complexType name="BsnsMsgComplexType">
+    <annotation>
+      <documentation>Business Message</documentation>
+    </annotation>
+    <sequence>
+      <element maxOccurs="1" minOccurs="1" ref="Q3:AppHdr">
+        <annotation>
+          <documentation>Cabeçalho BAH</documentation>
+        </annotation>
+      </element>
+      <element maxOccurs="1" minOccurs="1" ref="Q1:Document">
+        <annotation>
+          <documentation>Posição de Ativos</documentation>
+        </annotation>
+      </element>
+    </sequence>
+  </complexType>
+  <complexType name="MessagePosicaoAtivosExcFinComplexType">
+    <annotation>
+      <documentation>Posição de Ativos</documentation>
+    </annotation>
+    <complexContent>
+      <extension base="Q2:MessageRequestComplexType">
+        <sequence>
+          <element name="PosicaoAtivos" maxOccurs="unbounded" minOccurs="1" type="posat:PosicaoAtivosExcFinComplexType">
+            <annotation>
+              <documentation>Posição de Ativos</documentation>
+            </annotation>
+          </element>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <complexType name="PosicaoAtivosExcFinComplexType">
+    <annotation>
+      <documentation>Posição de Ativos</documentation>
+    </annotation>
+    <sequence>
+      <choice>
+        <element name="CdSTI" maxOccurs="1" minOccurs="1" type="posat:STIIdentifier">
+          <annotation>
+            <documentation>Código STI do Fundo de Investimento</documentation>
+          </annotation>
+        </element>
+        <element name="CNPJ" maxOccurs="1" minOccurs="1" type="posat:CNPJIdentifier">
+          <annotation>
+            <documentation>CNPJ</documentation>
+          </annotation>
+        </element>
+        <element name="Sigla" maxOccurs="1" minOccurs="1" type="Q2:Max20Text">
+          <annotation>
+            <documentation>Sigla da Carteira Administrada.</documentation>
+          </annotation>
+        </element>
+        <element name="ISIN" maxOccurs="1" minOccurs="1" type="Q2:ISINIdentifier">
+          <annotation>
+            <documentation>Código ISIN</documentation>
+          </annotation>
+        </element>
+      </choice>
+      <element name="DtBase" maxOccurs="1" minOccurs="1" type="Q2:ISODate">
+        <annotation>
+          <documentation>Data da Posição de Ativos</documentation>
+        </annotation>
+      </element>
+      <element name="Moeda" maxOccurs="1" minOccurs="1" type="Q2:CurrencyCode">
+        <annotation>
+          <documentation>Moeda</documentation>
+        </annotation>
+      </element>
+    </sequence>
+  </complexType>
+  <complexType name="MessagePosicaoAtivosConsumirComplexType">
+    <annotation>
+      <documentation>Consumir Posição de Ativos da Carteira</documentation>
+    </annotation>
+    <complexContent>
+      <extension base="Q2:MessageRequestComplexType">
+        <sequence>
+          <element name="CdObjetos" maxOccurs="unbounded" minOccurs="1" type="posat:STIComplexType">
+            <annotation>
+              <documentation>Código do Objeto (Fundo de Investimento ou Carteira Administrada) da Posição de Ativos.
+              </documentation>
+            </annotation>
+          </element>
+          <element name="DtPosicaoAtivos" maxOccurs="1" minOccurs="1" type="Q2:ISODate">
+            <annotation>
+              <documentation>Data da Posição de Ativos da Carteira</documentation>
+            </annotation>
+          </element>
+          <element name="Moeda" maxOccurs="1" minOccurs="1" type="Q2:CurrencyCode">
+            <annotation>
+              <documentation>Moeda</documentation>
+            </annotation>
+          </element>
+          <element name="Marcadores" maxOccurs="1" minOccurs="0" type="posat:MarkersComplexType">
+            <annotation>
+              <documentation>Marcadores</documentation>
+            </annotation>
+          </element>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <simpleType name="STIIdentifier">
+    <annotation>
+      <documentation>Código STI</documentation>
+    </annotation>
+    <restriction base="int"/>
+  </simpleType>
+  <simpleType name="CNPJIdentifier">
+    <annotation>
+      <documentation>CNPJ</documentation>
+    </annotation>
+    <restriction base="long">
+      <pattern value="[0-9]{0,14}"/>
+    </restriction>
+  </simpleType>
+  <complexType name="MessagePosicaoAtivosConsPendComplexType">
+    <annotation>
+      <documentation>Marcadores</documentation>
+    </annotation>
+    <complexContent>
+      <extension base="Q2:MessageRequestComplexType">
+        <sequence>
+          <element name="Marcadores" maxOccurs="1" minOccurs="0" type="posat:MarkersComplexType">
+            <annotation>
+              <documentation>Marcadores que correspondem a última Informação consultada. A consulta retornará
+                informações a partir destes marcador.
+              </documentation>
+            </annotation>
+          </element>
+        </sequence>
+      </extension>
+    </complexContent>
+  </complexType>
+  <simpleType name="MarkerStringType">
+    <annotation>
+      <documentation>Marcador</documentation>
+    </annotation>
+    <restriction base="string">
+      <pattern value="([0-9])*"/>
+      <length value="32"/>
+    </restriction>
+  </simpleType>
+  <simpleType name="MarkerLongType">
+    <annotation>
+      <documentation>Marcador</documentation>
+    </annotation>
+    <restriction base="long"/>
+  </simpleType>
+  <complexType name="STIComplexType">
+    <annotation>
+      <documentation>Identificador do Objeto.</documentation>
+    </annotation>
+    <sequence>
+      <choice>
+        <element name="CdSTI" maxOccurs="1" minOccurs="1" type="posat:STIIdentifier">
+          <annotation>
+            <documentation>Código STI</documentation>
+          </annotation>
+        </element>
+        <element name="CNPJ" maxOccurs="1" minOccurs="1" type="posat:CNPJIdentifier">
+          <annotation>
+            <documentation>CNPJ</documentation>
+          </annotation>
+        </element>
+        <element name="Sigla" maxOccurs="1" minOccurs="1" type="Q2:Max20Text">
+          <annotation>
+            <documentation>Sigla da Carteira.</documentation>
+          </annotation>
+        </element>
+        <element name="ISIN" maxOccurs="1" minOccurs="1" type="Q2:ISINIdentifier">
+          <annotation>
+            <documentation>Código ISIN.</documentation>
+          </annotation>
+        </element>
+      </choice>
+    </sequence>
+  </complexType>
+  <complexType name="MarkersComplexType">
+    <annotation>
+      <documentation>Marcadores</documentation>
+    </annotation>
+    <sequence>
+      <element name="RptMarker" maxOccurs="1" minOccurs="1" type="posat:MarkerStringType">
+        <annotation>
+          <documentation>Marcador de Posição de Ativos</documentation>
+        </annotation>
+      </element>
+      <element name="AssMarker" maxOccurs="1" minOccurs="1" type="posat:MarkerLongType">
+        <annotation>
+          <documentation>Marcador de Ativos.</documentation>
+        </annotation>
+      </element>
+    </sequence>
+  </complexType>
+  <element name="PosicaoAtivosCarteira" type="posat:MessagePosicaoAtivosExcFinComplexType">
+    <annotation>
+      <documentation>Posição de Ativos da Carteira</documentation>
+    </annotation>
+  </element>
+  <element name="GalgoAssBalStmt" type="posat:GalgoAssBalStmtComplexType"/>
+</schema>

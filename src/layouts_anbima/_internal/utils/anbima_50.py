@@ -56,7 +56,7 @@ TUPLE_REPORT_CHILDREN = (
     "SplmtryData",
 )
 TUPLE_SUB_ACCOUNT_CHILDREN = ("SfkpgAcct", "ActvtyInd", "BalForSubAcct", "SplmtryData")
-DICT_SIDES = {"LONG": "C", "SHRT": "V"}
+DICT_SIDES = {"LONG": "C", "SHOR": "V"}
 
 
 @type_checker
@@ -559,6 +559,7 @@ def _read_report(element_report: Element) -> Portfolio:
             element_report, str_path="AcctBaseCcyTtlAmts/TtlHldgsValOfStmt"
         ),
         valor_cota=_nav(element_header),
+        cnpj_gestor=to_cnpj(_text(element_report, str_path="AcctSvcr/PrtryId/Id")),
         posicoes=tuple(
             _read_position(element_balance)
             for element_balance in element_report.findall("./{*}SubAcctDtls/{*}BalForSubAcct")

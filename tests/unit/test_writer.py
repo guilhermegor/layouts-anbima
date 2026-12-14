@@ -13,10 +13,11 @@ from pathlib import Path
 import pytest
 
 from layouts_anbima import Portfolio, Position, read_portfolios, write_50, write_401
-from layouts_anbima._internal.utils.anbima_50 import TUPLE_CODE_PRIORITY
+from layouts_anbima._internal.utils.anbima_50 import DICT_SIDES, TUPLE_CODE_PRIORITY
 
 
 PATH_FUNDO = Path(__file__).parent / "data" / "posicao_401_fundo.xml"
+STR_SHORT = next(str_side for str_side, str_lado in DICT_SIDES.items() if str_lado == "V")
 PATH_50 = Path(__file__).parent / "data" / "posicao_50_fundo.xml"
 
 
@@ -307,7 +308,8 @@ def test_write_50_amount_reads_back_signed(*, decimal_valor: Decimal) -> None:
 
 
 @pytest.mark.parametrize(
-    "str_expected", ["<doc:ShrtLngInd>SHRT</doc:ShrtLngInd>", "<doc:Sgn>true</doc:Sgn>"]
+    "str_expected",
+    [f"<doc:ShrtLngInd>{STR_SHORT}</doc:ShrtLngInd>", "<doc:Sgn>true</doc:Sgn>"],
 )
 def test_write_50_does_not_negate_from_the_side(*, str_expected: str) -> None:
     """A short position with a positive ``valor`` keeps ``Sgn`` true: the side is not the sign.
@@ -507,7 +509,9 @@ def test_write_50_reads_back_the_net_asset_and_quota_values() -> None:
     )
 
 
-@pytest.mark.parametrize(("str_lado", "str_side"), [("C", "LONG"), ("V", "SHRT")])
+@pytest.mark.parametrize(
+    ("str_lado", "str_side"), [(str_lado, str_side) for str_side, str_lado in DICT_SIDES.items()]
+)
 def test_write_50_writes_the_side_through_the_inverse_of_dict_sides(
     *, str_lado: str, str_side: str
 ) -> None:
@@ -715,3 +719,122 @@ def test_write_50_refuses_an_amount_over_13_integer_digits() -> None:
     cls_position = Position(tipo="CASH", bloco="CASH", valor=Decimal("10000000000000"))
     with pytest.raises(ValueError, match="integer digits"):
         _xml_50(cls_position=cls_position)
+
+
+def _repeated_prices() -> Position:
+    """Return a position read with two price groups, the market one in USD."""
+    return Position(
+        tipo="EQUI",
+        bloco="EQUI",
+        campos={
+            "PricDtls/Tp/Cd": "MRKT",
+            "PricDtls/Val/Amt": "2",
+            "PricDtls/ValTp/ValTp": "PARV",
+            "PricDtls/Tp/Cd#2": "NAVL",
+            "PricDtls/Val/Amt#2": "3",
+            "PricDtls/ValTp/ValTp#2": "PARV",
+            "PricDtls[MRKT]/Val/Amt@Ccy": "USD",
+        },
+    )
+
+
+def test_write_50_replays_a_repeated_group_as_two_groups() -> None:
+    """Two prices in ``campos`` come out as two ``PricDtls``, not one holding both."""
+    str_xml = _xml_50(cls_position=_repeated_prices()).partition("<doc:SubAcctDtls>")[2]
+    assert str_xml.count("<doc:PricDtls>") == 2
+
+
+def test_write_50_puts_the_currency_on_the_price_of_its_type() -> None:
+    """The ``Ccy`` kept for the market price lands on that price, the other keeps ``BRL``."""
+    str_xml = _xml_50(cls_position=_repeated_prices())
+    assert (
+        str_xml.count('<doc:Amt Ccy="USD">2</doc:Amt>')
+        + str_xml.count('<doc:Amt Ccy="BRL">3</doc:Amt>')
+        == 2
+    )
+
+
+def test_write_50_starts_a_group_when_the_choice_arm_changes() -> None:
+    """A ``Prtry`` type after a ``Cd`` type is a new ``BalBrkdwn``, not a second arm."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        campos={
+            "BalBrkdwn/SubBalTp/Cd": "AWAS",
+            "BalBrkdwn/SubBalTp/Prtry/Id": "EXPN",
+        },
+    )
+    assert _xml_50(cls_position=cls_position).count("<doc:BalBrkdwn>") == 2
+
+
+def test_write_50_keeps_the_ids_of_the_index_in_the_iso_namespace() -> None:
+    """``Indx/Prtry/Id`` takes the ISO 20022 namespace, the rest of the extension ``posatbr``."""
+    cls_position = Position(
+        tipo="SWAP",
+        bloco="SWAP",
+        campos={
+            "SplmtryData/Envlp/BalForSubAcctBrData/Swap/LongPos/Indx/Prtry/Id": "SDT",
+            "SplmtryData/Envlp/BalForSubAcctBrData/Swap/LongPos/Indx/Rt": "2",
+        },
+    )
+    assert "<posatbr:Prtry><doc:Id>SDT</doc:Id></posatbr:Prtry><posatbr:Rt>2" in _xml_50(
+        cls_position=cls_position
+    )
+
+
+def test_write_50_leaves_an_extension_amount_without_currency() -> None:
+    """An amount inside the ANBIMA extension has no ``Ccy`` attribute."""
+    cls_position = Position(
+        tipo="REAL",
+        bloco="REAL",
+        campos={"SplmtryData/Envlp/BalForSubAcctBrData/RealStatePrtfl/Lease/Amt": "5"},
+    )
+    assert "<posatbr:Amt>5</posatbr:Amt>" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_keeps_a_known_group_before_the_amounts_whatever_the_field_order() -> None:
+    """``SfkpgPlc`` precedes ``AcctBaseCcyAmts`` even when ``campos`` lists it after."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        campos={"AcctBaseCcyAmts/HldgVal/Amt": "1", "SfkpgPlc/Prtry/Id": "X"},
+    )
+    str_xml = _xml_50(cls_position=cls_position).partition("<doc:SubAcctDtls>")[2]
+    assert str_xml.index("<doc:SfkpgPlc>") < str_xml.index("<doc:AcctBaseCcyAmts>")
+
+
+def test_write_50_writes_a_price_beside_a_raw_price_type() -> None:
+    """A raw price type does not stop the normalised price value from being written."""
+    cls_position = Position(
+        tipo="CASH",
+        bloco="CASH",
+        preco_unitario=Decimal("2"),
+        campos={"PricDtls/Tp/Cd": "MRKT"},
+    )
+    assert '<doc:Amt Ccy="BRL">2</doc:Amt>' in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_keeps_the_ticker_of_a_quota_that_differs_from_its_cnpj() -> None:
+    """A quota whose code is not its CNPJ keeps the code under the first priority type."""
+    cls_position = Position(tipo="SHAR", bloco="SHAR", codigo="ABCD11", cnpj="55666777000145")
+    assert f"<doc:Prtry>{TUPLE_CODE_PRIORITY[0]}</doc:Prtry>" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_writes_the_nominal_amount_as_face_amount() -> None:
+    """``valor_nominal`` of a position with no unit count is written as ``FaceAmt``."""
+    cls_position = Position(tipo="GOVE", bloco="GOVE", valor_nominal=Decimal("100"))
+    assert "<doc:FaceAmt>100</doc:FaceAmt>" in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_keeps_the_unit_count_over_the_nominal_amount() -> None:
+    """``Unit`` and ``FaceAmt`` are alternatives: a position with a unit count gets no face."""
+    cls_position = Position(
+        tipo="GOVE", bloco="GOVE", quantidade=Decimal("3"), valor_nominal=Decimal("100")
+    )
+    assert "FaceAmt" not in _xml_50(cls_position=cls_position)
+
+
+def test_write_50_writes_the_manager_as_account_servicer_and_reads_it_back() -> None:
+    """``cnpj_gestor`` becomes ``AcctSvcr`` and comes back from the reader."""
+    cls_portfolio = replace(_portfolio(), cnpj_gestor="44555666000154")
+    assert read_portfolios(write_50(cls_portfolio))[0].cnpj_gestor == "44555666000154"

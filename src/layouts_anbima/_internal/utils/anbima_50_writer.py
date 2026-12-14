@@ -420,7 +420,10 @@ def _exists(element_parent: Element, *, tuple_tags: tuple[str, ...]) -> bool:
         ``True`` when every step is found, each in the last instance of its parent.
     """
     list_next = [] if not tuple_tags else _slots(element_parent, str_tag=tuple_tags[0])
-    return not tuple_tags or (bool(list_next) and _exists(list_next[0], tuple_tags=tuple_tags[1:]))
+    bool_other_arm = bool(list_next) and local_name(list_next[0].tag) != local_name(tuple_tags[0])
+    return not tuple_tags or (
+        bool(list_next) and (bool_other_arm or _exists(list_next[0], tuple_tags=tuple_tags[1:]))
+    )
 
 
 @type_checker
@@ -749,7 +752,7 @@ def _account_leaves(cls_portfolio: Portfolio) -> list[tuple[str, str]]:
     Parameters
     ----------
     cls_portfolio : Portfolio
-        The portfolio, with a ``cnpj``.
+        The portfolio, with a ``cnpj``; its ``cnpj_gestor`` becomes the account servicer.
 
     Returns
     -------
@@ -768,6 +771,11 @@ def _account_leaves(cls_portfolio: Portfolio) -> list[tuple[str, str]]:
         ("StmtGnlDtls/AudtdInd", "false"),
         ("StmtGnlDtls/SubAcctInd", "true"),
         *_holder_leaves("AcctOwnr", str_cnpj=str_cnpj),
+        *(
+            _holder_leaves("AcctSvcr", str_cnpj=cls_portfolio.cnpj_gestor)
+            if cls_portfolio.cnpj_gestor
+            else []
+        ),
         ("SfkpgAcct/Id", str_cnpj),
         ("SfkpgAcct/Tp/Prtry/Id", _scheme(str_cnpj)),
         ("SfkpgAcct/Tp/Prtry/Issr", STR_FUND_SCHEME),
@@ -810,6 +818,8 @@ def _write_subaccounts(element_report: Element, *, cls_portfolio: Portfolio) -> 
     str_cnpj = str(cls_portfolio.cnpj)
     list_leaves = [
         ("SfkpgAcct/Id", str_cnpj),
+        ("SfkpgAcct/Tp/Prtry/Id", _scheme(str_cnpj)),
+        ("SfkpgAcct/Tp/Prtry/Issr", STR_FUND_SCHEME),
         ("SfkpgAcct/Nm", (cls_portfolio.nome or str_cnpj)[:70]),
         ("ActvtyInd", "true"),
     ]
@@ -923,7 +933,7 @@ def _side_text(str_lado: str) -> str:
     Returns
     -------
     str
-        ``LONG`` or ``SHRT``.
+        ``LONG`` or ``SHOR``.
 
     Raises
     ------
@@ -951,6 +961,30 @@ def _text_or_none(decimal_value: Decimal | None) -> str | None:
         The text, or ``None``.
     """
     return None if decimal_value is None else _decimal_text(decimal_value)
+
+
+@type_checker
+def _face_amount(cls_position: Position) -> str | None:
+    """Return the nominal amount to write as ``FaceAmt``, when there is no unit count.
+
+    ``Unit`` and ``FaceAmt`` are alternatives of one choice, so a position with a unit count is
+    written with it and its ``valor_nominal`` stays out.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    str or None
+        The amount, or ``None`` when there is none or the position has a unit count.
+    """
+    return (
+        None
+        if cls_position.quantidade is not None or cls_position.valor_nominal is None
+        else _amount_text(cls_position.valor_nominal)
+    )
 
 
 @type_checker
@@ -1000,6 +1034,7 @@ def _defaults(cls_position: Position) -> dict[str, str]:
             "FinInstrmId/ISIN": cls_position.isin,
             f"{STR_OTHER_ID}CNPJ": cls_position.cnpj,
             "AggtBal/Qty/Qty/Qty/Unit": _text_or_none(cls_position.quantidade),
+            "AggtBal/Qty/Qty/Qty/FaceAmt": _face_amount(cls_position),
             **_price_fields(cls_position),
             str_maturity: (
                 None if cls_position.vencimento is None else _iso_date(cls_position.vencimento)

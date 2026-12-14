@@ -82,5 +82,5 @@ from layouts_anbima import read_portfolios, write_50
 Path("saida_50.xml").write_bytes(write_50(cls_fundo))
 ```
 
-Funciona com uma carteira lida de qualquer versão (uma posição com `lado` `D`, só da 4.01, levanta `ValueError`): uma posição lida de um arquivo 4.01 é escrita
+Funciona com uma carteira lida de qualquer versão que tenha `cnpj`, `patrimonio_liquido` e `valor_cota` (uma posição com `lado` `D`, só da 4.01, sai `LONG`): uma posição lida de um arquivo 4.01 é escrita
 pelos campos normalizados (`tipo`, `codigo`, `valor`, `lado`...), e o `Sgn` vem do sinal de `valor`.
