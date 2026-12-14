@@ -107,17 +107,15 @@ allow-star-arg-any = false
 ]
 
 [lint.flake8-tidy-imports.banned-api]
-"pandas.read_excel".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_table (enforces contract + dtypes)."
-"pandas.read_csv".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_table (enforces contract + dtypes)."
-"pandas.read_json".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_table (enforces contract + dtypes)."
-"pandas.read_table".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_table (enforces contract + dtypes)."
-"pandas.read_parquet".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_table (enforces contract + dtypes)."
-"pandas.read_sql".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_query (enforces contract + dtypes)."
-"pandas.read_sql_query".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_query (enforces contract + dtypes)."
-"pandas.read_sql_table".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_query (enforces contract + dtypes)."
-"pandas.ExcelFile".msg = "Use layouts_anbima._internal.utils.tabular_reader.read_table (enforces contract + dtypes)."
-"layouts_anbima._internal.utils.tabular_reader.FileContract".msg = "Construct contracts only in src/layouts_anbima/_internal/config/contracts/; import the instance."
-"layouts_anbima._internal.config.contracts.FileContract".msg = "Construct contracts only in src/layouts_anbima/_internal/config/contracts/; import the instance."
+"pandas.read_excel".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_csv".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_json".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_table".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_parquet".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_sql".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_sql_query".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.read_sql_table".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
+"pandas.ExcelFile".msg = "This library parses ANBIMA XML only (utils.anbima_reader); it has no tabular input path."
 
 [lint.isort]
 known-first-party = [
