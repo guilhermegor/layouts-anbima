@@ -396,6 +396,42 @@ def test_every_glyph_printing_gate_reconfigures_its_streams(str_script: str) -> 
     )
 
 
+def test_contract_drift_exits_zero_and_skips_when_the_source_is_unreachable(
+    tmp_path: Path,
+) -> None:
+    """The drift check is a reporter: an unreachable source gives exit 0 and an empty report.
+
+    Run as a real subprocess against a registry whose only URL is a closed local port, so the
+    whole path (registry parse, download failure, report write, exit code) runs without leaving
+    the machine. The stdout line proves the empty report is flagged as unchecked, not clean.
+
+    Parameters
+    ----------
+    tmp_path : pathlib.Path
+        Working directory holding the registry the script reads from its own cwd.
+    """
+    path_xsd = tmp_path / "tests" / "fixtures" / "xsd"
+    path_xsd.mkdir(parents=True)
+    (path_xsd / "oracles.yaml").write_text(
+        "oracles:\n  - file: a.xsd\n    url: https://127.0.0.1:9/a.zip\n    member: a.xsd\n",
+        encoding="utf-8",
+    )
+    (path_xsd / "a.xsd").write_text("<a/>\n", encoding="utf-8")
+    str_python = shutil.which("python3") or shutil.which("python") or "python3"
+    cls_run = subprocess.run(  # noqa: S603 -- constant trusted argv
+        [str_python, str(_bin_script("check_contract_drift.py"))],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=60,
+    )
+    assert cls_run.returncode == 0
+    assert (tmp_path / "contract_drift_report.md").read_text(encoding="utf-8") == ""
+    assert "SKIPPED: 1 of 1" in cls_run.stdout
+
+
 _CA_ENV_VARS = ("PIP_CERT", "REQUESTS_CA_BUNDLE", "SSL_CERT_FILE", "CURL_CA_BUNDLE")
 
 
