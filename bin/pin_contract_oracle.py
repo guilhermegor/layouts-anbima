@@ -63,12 +63,20 @@ def set_pinned_date(str_registry: str, *, str_file: str, str_date: str) -> str:
     Returns
     -------
     str
-        The updated text; unchanged when the entry has no ``pinned:`` line.
+        The updated text.
+
+    Raises
+    ------
+    ValueError
+        If the entry has no ``pinned:`` line to update.
     """
     re_entry = re.compile(
         rf"(- file: {re.escape(str_file)}\n(?:    (?!- ).*\n)*?    pinned: )\S+", re.MULTILINE
     )
-    return re_entry.sub(rf"\g<1>{str_date}", str_registry)
+    str_new, int_hits = re_entry.subn(rf"\g<1>{str_date}", str_registry)
+    if not int_hits:
+        raise ValueError(f"no `pinned:` line found for {str_file}")
+    return str_new
 
 
 def main() -> int:
@@ -107,8 +115,13 @@ def main() -> int:
             int_failures += 1
             continue
         path_target = path_registry.parent / str_file
+        try:
+            str_registry = set_pinned_date(str_registry, str_file=str_file, str_date=str_today)
+        except ValueError as cls_err:
+            print(f"FAILED {str_file}: {cls_err}")
+            int_failures += 1
+            continue
         path_target.write_bytes(bytes_new)
-        str_registry = set_pinned_date(str_registry, str_file=str_file, str_date=str_today)
         print(f"pinned {str_file} from {dict_entry['url']}")
     path_registry.write_text(str_registry, encoding="utf-8")
     return 1 if int_failures else 0

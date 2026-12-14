@@ -274,3 +274,42 @@ def test_redirect_to_http_is_refused() -> None:
     handler = drift._HttpsOnlyRedirect()
     with pytest.raises(ValueError):  # noqa: PT011 -- the only error this guard raises
         handler.redirect_request(Mock(), None, 302, "Found", {}, "http://example.invalid/a.zip")
+
+
+def test_main_survives_non_utf8_drift(tmp_path: Path) -> None:
+    """A Latin-1 line in the diff must reach the report, not crash the write."""
+    path_registry = tmp_path / "oracles.yaml"
+    path_report = tmp_path / "report.md"
+    path_registry.write_text(
+        f"oracles:\n  - file: a.xsd\n    url: {_URL}\n    member: a.xsd\n", encoding="utf-8"
+    )
+    (tmp_path / "a.xsd").write_bytes(b"<a/>\n")
+    bytes_zip = _zip({"a.xsd": b"<a>\xe7</a>"})
+    int_code = drift.main(
+        fn_download=lambda str_url: bytes_zip, path_registry=path_registry, path_report=path_report
+    )
+    assert (int_code, "<a>" in path_report.read_text(encoding="utf-8")) == (0, True)
+
+
+def test_main_turns_an_unexpected_crash_into_the_report(tmp_path: Path) -> None:
+    """An error outside the download guard still exits 0 and opens an issue."""
+    path_registry = tmp_path / "oracles.yaml"
+    path_report = tmp_path / "report.md"
+    path_registry.write_text(
+        f"oracles:\n  - file: a.xsd\n    url: {_URL}\n    member: a.xsd\n", encoding="utf-8"
+    )
+    (tmp_path / "a.xsd").mkdir()
+    int_code = drift.main(
+        fn_download=lambda str_url: _zip({"a.xsd": b"<a/>"}),
+        path_registry=path_registry,
+        path_report=path_report,
+    )
+    assert (int_code, "crashed" in path_report.read_text(encoding="utf-8")) == (0, True)
+
+
+def test_set_pinned_date_refuses_a_missing_pinned_line() -> None:
+    """A no-op date update must fail loudly, not print 'pinned'."""
+    with pytest.raises(ValueError):  # noqa: PT011 -- the only error this guard raises
+        pin.set_pinned_date(
+            "oracles:\n  - file: a.xsd\n    url: u\n", str_file="a.xsd", str_date="x"
+        )

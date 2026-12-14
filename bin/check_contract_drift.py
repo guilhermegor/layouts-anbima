@@ -256,7 +256,7 @@ def section_for_entry(
         f"- source: {dict_entry['url']}\n"
         f"- member: `{dict_entry.get('member')}`\n"
         f"- pinned: {dict_entry.get('pinned')}\n\n"
-        "```diff\n" + "\n".join(list_shown) + str_more + "\n```"
+        "````diff\n" + "\n".join(list_shown) + str_more + "\n````"
     )
 
 
@@ -414,9 +414,14 @@ def main(
         print(f"No registry at {path_registry} -- nothing to check.")
         return 0
     list_entries = parse_registry(path_registry.read_text(encoding="utf-8"))
-    str_report, list_notes, list_skipped = build_report(
-        list_entries, path_root=path_registry.parent, fn_download=fn_download
-    )
+    try:
+        str_report, list_notes, list_skipped = build_report(
+            list_entries, path_root=path_registry.parent, fn_download=fn_download
+        )
+    except Exception as cls_err:  # noqa: BLE001
+        str_report = f"### The drift check itself crashed\n\n`{type(cls_err).__name__}: {cls_err}`"
+        list_notes, list_skipped = [], []
+    str_report = str_report.encode("utf-8", "replace").decode("utf-8")
     path_report.write_text(str_report, encoding="utf-8")
     for str_note in list_notes:
         print(f"note: {str_note}")
@@ -424,8 +429,10 @@ def main(
         print("Contract drift detected:\n")
         print(str_report)
     if list_skipped:
+        str_level = "error" if len(list_skipped) == len(list_entries) else "warning"
         print(
-            f"SKIPPED: {len(list_skipped)} of {len(list_entries)} file(s) could not be checked "
+            f"::{str_level}::SKIPPED: {len(list_skipped)} of {len(list_entries)} file(s) "
+            "could not be checked "
             f"-- {', '.join(sorted(list_skipped))}. This run proves nothing about them."
         )
     elif not str_report:
