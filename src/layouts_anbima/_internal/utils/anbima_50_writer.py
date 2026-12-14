@@ -39,9 +39,7 @@ from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
 
 
-DICT_SIDES_INVERSE = {str_side: str_code for str_code, str_side in DICT_SIDES.items()} | {
-    "D": "LONG"
-}
+DICT_SIDES_INVERSE = {str_side: str_code for str_code, str_side in DICT_SIDES.items()}
 DICT_FILE_TYPES_INVERSE = {str_kind: str_file for str_file, str_kind in DICT_FILE_TYPES.items()}
 DICT_NAMESPACES = {
     "galgo": "http://www.sistemagalgo.com/SchemaPosicaoAtivos",
@@ -127,7 +125,7 @@ def build_50_root(cls_portfolio: Portfolio) -> Element:
     ValueError
         When ``cnpj``, ``patrimonio_liquido`` or ``valor_cota`` is missing or ``valor_cota`` is
         zero, a ``Decimal`` is not finite or has more than 13 integer digits, or a position's
-        ``lado`` has no 5.0 side.
+        ``lado`` has no 5.0 side, or a borrower's side is undecidable.
     """
     _require(cls_portfolio)
     for str_prefix, str_uri in DICT_NAMESPACES.items():
@@ -923,12 +921,10 @@ def _write_other_ids(element_instrument: Element, *, dict_ids: dict[str, str]) -
 def _side_text(str_lado: str) -> str:
     """Return the ``ShrtLngInd`` of a side, the inverse of ``DICT_SIDES``.
 
-    A lender (``D``, 4.01 only) keeps the asset, so it is ``LONG``.
-
     Parameters
     ----------
     str_lado : str
-        ``C``, ``V`` or ``D``.
+        ``C`` or ``V``.
 
     Returns
     -------
@@ -938,12 +934,95 @@ def _side_text(str_lado: str) -> str:
     Raises
     ------
     ValueError
-        When the side is none of them.
+        When the side is neither.
     """
     try:
         return DICT_SIDES_INVERSE[str_lado]
     except KeyError:
         raise ValueError(f"lado {str_lado!r} has no 5.0 side (ShrtLngInd)") from None
+
+
+@type_checker
+def _accept_side(str_lado: str | None) -> None:
+    """Accept any ``lado``: a position with no loan leg has nothing to check here.
+
+    Parameters
+    ----------
+    str_lado : str or None
+        The position's side.
+    """
+
+
+@type_checker
+def _check_borrower_side(str_lado: str | None) -> None:
+    """Refuse a borrower with no side: held versus sold is not ours to guess.
+
+    Parameters
+    ----------
+    str_lado : str or None
+        The borrower's side.
+
+    Raises
+    ------
+    ValueError
+        When ``lado`` is ``None``.
+    """
+    if str_lado is None:
+        raise ValueError(
+            "borrower (tomador) side is undecidable: lado is None, set lado to C (held) or "
+            "V (sold) -- the 5.0 writer does not guess it"
+        )
+
+
+@type_checker
+def _check_lender_side(str_lado: str | None) -> None:
+    """Refuse a short lender: the lender holds a claim, so it is long.
+
+    Parameters
+    ----------
+    str_lado : str or None
+        The lender's side.
+
+    Raises
+    ------
+    ValueError
+        When ``lado`` is neither ``None`` nor ``C``.
+    """
+    if str_lado not in {None, "C"}:
+        raise ValueError(f"lender (doador) is LONG, but lado is {str_lado!r}")
+
+
+_DICT_LEG_CHECKS = {"tomador": _check_borrower_side, "doador": _check_lender_side}
+
+
+@type_checker
+def _shrt_lng_ind(cls_position: Position) -> str | None:
+    """Return the ``ShrtLngInd`` of a position, honouring its securities-lending leg.
+
+    ANBIMA 5.0 manual, Anexo VIII (Operacao Emprestimo de Ativos), fixes only the borrower: held
+    is ``LONG`` and sold is ``SHOR``. The lender is ours to read (the manual is silent): the
+    lender holds a claim on the asset, so ``LONG``.
+
+    Parameters
+    ----------
+    cls_position : Position
+        The position.
+
+    Returns
+    -------
+    str or None
+        ``LONG`` or ``SHOR``; ``None`` for a position with no side.
+
+    Raises
+    ------
+    ValueError
+        When ``lado`` has no 5.0 side, a borrower's ``lado`` is unknown (neither held nor sold
+        is known, so the writer does not guess), or a lender's ``lado`` is short.
+    """
+    str_lado, str_leg = cls_position.lado, cls_position.ponta_emprestimo
+    _DICT_LEG_CHECKS.get(str_leg or "", _accept_side)(str_lado)
+    str_effective = "C" if str_leg == "doador" else str_lado
+    return None if str_effective is None else _side_text(str_effective)
 
 
 @type_checker
@@ -989,7 +1068,9 @@ def _face_amount(cls_position: Position) -> str | None:
 
 @type_checker
 def _price_fields(cls_position: Position) -> dict[str, str | None]:
-    """Return the market price group (type, amount, value type) of a position.
+    """Return the price group (type, amount, value type) of a position.
+
+    The type is ``tipo_preco``, ``MRKT`` when the position gives none.
 
     Parameters
     ----------
@@ -1003,7 +1084,9 @@ def _price_fields(cls_position: Position) -> dict[str, str | None]:
     """
     bool_price = cls_position.preco_unitario is not None
     return {
-        "PricDtls/Tp/Cd": STR_POSITION_PRICE_TYPE if bool_price else None,
+        "PricDtls/Tp/Cd": (cls_position.tipo_preco or STR_POSITION_PRICE_TYPE)
+        if bool_price
+        else None,
         "PricDtls/Val/Amt": (
             None
             if cls_position.preco_unitario is None
@@ -1060,17 +1143,11 @@ def _forced(cls_position: Position) -> dict[str, str]:
     Raises
     ------
     ValueError
-        When ``lado`` has no 5.0 side.
+        When ``lado`` has no 5.0 side, or a loan leg gives none (``_shrt_lng_ind``).
     """
     return {
         **dict(_amount_leaves("AcctBaseCcyAmts/HldgVal", decimal_value=cls_position.valor)),
-        **_present(
-            {
-                "AggtBal/ShrtLngInd": (
-                    None if cls_position.lado is None else _side_text(cls_position.lado)
-                )
-            }
-        ),
+        **_present({"AggtBal/ShrtLngInd": _shrt_lng_ind(cls_position)}),
     }
 
 
@@ -1124,7 +1201,7 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
     Raises
     ------
     ValueError
-        When ``lado`` has no 5.0 side.
+        When ``lado`` has no 5.0 side, or a loan leg gives none (``_shrt_lng_ind``).
     """
     dict_base = dict(cls_position.campos) if cls_position.bloco == cls_position.tipo else {}
     set_covered = set(dict_base) | set(map(DICT_ALIASES.get, dict_base))
@@ -1163,7 +1240,10 @@ def _id_entries(dict_fields: dict[str, str]) -> dict[str, str]:
 
 @type_checker
 def _plain_leaves(dict_fields: dict[str, str]) -> list[tuple[str, str]]:
-    """Return the fields that are plain ``A/B/C`` leaves, not ``OthrId:<type>`` or ``path@Attr``.
+    """Return the plain ``A/B/C`` leaves: not ``OthrId:<type>``, ``path@Attr`` or ``Group[T]/...``.
+
+    A ``Group[T]/...`` field (``PricDtls[OFFR]/Val/Amt``) is the reader's by-type copy of a leaf
+    the positional fields already carry.
 
     Parameters
     ----------
@@ -1178,7 +1258,9 @@ def _plain_leaves(dict_fields: dict[str, str]) -> list[tuple[str, str]]:
     return [
         (str_key, str_text)
         for str_key, str_text in dict_fields.items()
-        if not str_key.startswith(STR_OTHER_ID) and "@" not in str_key
+        if not str_key.startswith(STR_OTHER_ID)
+        and "@" not in str_key
+        and not str_key.startswith("PricDtls[")
     ]
 
 

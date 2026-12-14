@@ -87,8 +87,12 @@ Devolve o documento XML em UTF-8.
   zero); sem eles levanta `ValueError`. A quantidade de cotas do cabeçalho é o patrimônio líquido
   dividido pelo valor da cota. `cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` (vazios
   quando ausentes); `cnpj_gestor` também vira `AcctSvcr`.
-- `lado` vira `ShrtLngInd` pelo inverso de `DICT_SIDES` (`C` é `LONG`, `V` é `SHOR`); `D` (doador,
-  só na 4.01) mantém o ativo e sai `LONG`; qualquer outro valor levanta `ValueError`.
+- `lado` vira `ShrtLngInd` pelo inverso de `DICT_SIDES` (`C` é `LONG`, `V` é `SHOR`); qualquer
+  outro valor levanta `ValueError`. Uma posição com `ponta_emprestimo == "doador"` (4.01 `D`) sai
+  `LONG`, e `lado` só pode ser `C` ou `None` (um doador `V` levanta `ValueError`); com
+  `"tomador"` (4.01 `T`), `lado` é obrigatório, pois o 5.0 não diz se foi mantido ou vendido.
+- `tipo_preco` vira o `Tp/Cd` do `PricDtls` escrito para `preco_unitario`; sem `tipo_preco`, o
+  preço sai `MRKT`.
 - `valor` é escrito em `HldgVal/Amt` pelo valor absoluto, e `Sgn` é `false` quando `valor` é
   negativo. O sinal vem de `valor`, nunca de `lado`.
 - Valores financeiros (`valor`, `preco_unitario`, `valor_cota`, `patrimonio_liquido`,
@@ -128,9 +132,44 @@ Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, 
 ### `Position`
 
 Uma posição normalizada entre as versões: `tipo` (código ANBIMA de nível 1), `bloco` (origem
-no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, `lado` (`C`, `V` ou,
-na 4.01, `D`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
-diz se o `tipo` está em `TUPLE_DERIVATIVE_TYPES`.
+no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `tipo_preco`, `valor`,
+`lado` (`C` ou `V`), `ponta_emprestimo`, `vencimento` e `campos` (todos os campos crus do bloco).
+A propriedade `is_derivativo` diz se o `tipo` está em `TUPLE_DERIVATIVE_TYPES`.
+
+### `Position.tipo_preco`
+
+Qual preço `preco_unitario` guarda, no vocabulário do `PricDtls/Tp/Cd` da 5.0
+(`TUPLE_PRICE_TYPES`): `MRKT` (marcação a mercado), `INDC` (marcação na curva, também usada em
+compromissadas pré-fixadas), `OFFR` (PU de compra ou operação; em opções, o prêmio unitário da
+ponta comprada) e `BIDE` (PU de venda; em opções, o prêmio da ponta vendida). `None` quando não
+há preço. Qualquer outro valor levanta `ValueError`.
+
+- **5.0:** `preco_unitario` é o `MRKT`; sem `MRKT`, o `INDC`. Os demais `PricDtls` (`OFFR`,
+  `BIDE`...) ficam em `campos`, pelo tipo: `PricDtls[OFFR]/Val/Amt` e, quando o valor tem moeda,
+  `PricDtls[OFFR]/Val/Amt@Ccy`. Havendo dois `PricDtls` do mesmo tipo, vale o primeiro.
+- **4.01:** `puposicao` é o `MRKT`; o PU de compra ou operação (`pucompra`, `puoperacao`) é o
+  `OFFR` e só vira `preco_unitario` quando `puposicao` está vazio. Os outros campos de PU
+  (`puemissao`, `puvencimento`...) não são preço da posição e ficam em `campos`. A 4.01 não tem
+  `INDC` nem `BIDE`: `write_401` escreve `OFFR` em `pucompra` e qualquer outro tipo em `puposicao`.
+
+### `Position.lado` e o sinal do nocional
+
+`lado` tem um só vocabulário nas duas versões: `C` (comprado, long) ou `V` (vendido, short), ou
+`None` quando o arquivo não diz. Na 5.0 vem de `AggtBal/ShrtLngInd` (`LONG` é `C`, `SHOR` é `V`);
+na 4.01, de `classeoperacao` (`C` e `V` passam; qualquer outro código não é lado e fica em
+`campos`). O nocional é `quantidade` × `preco_unitario` × `sinal(lado)`, com `sinal("C") = +1` e
+`sinal("V") = -1` (`None` conta como `+1`); `exposicao` já o traz assim. O sinal vem só do `lado`: use o módulo de uma `quantidade` que a fonte traga negativa (o `valor` de um tomador vendido da 4.01 já vem negativo e não é multiplicado de novo).
+
+### `Position.ponta_emprestimo`
+
+A ponta de um empréstimo de ativos (`TUPLE_LOAN_LEGS`): `doador` (4.01 `D`) ou `tomador` (4.01
+`T`); `None` fora do empréstimo da 4.01 e para o `LOAN` da 5.0, cujo arquivo não diz a ponta. O
+`D` e o `T` da 4.01 não são lados, então não vão para `lado`:
+
+- O doador tem o crédito sobre o ativo, então `lado` é `C`. O manual 5.0 (Anexo VIII) cala
+  sobre o doador; esta é a leitura da biblioteca.
+- O tomador é `V` quando a quantidade ou o valor da posição é negativo, `C` quando é positivo, e
+  `None` quando a fonte não diz (zero, ausente ou sinais discordantes).
 
 ### `Position.exposicao`
 
@@ -147,6 +186,11 @@ a ponta vendida, `lado == "V"`). Nunca é um palpite: falta de insumo no arquivo
 ### `TUPLE_DERIVATIVE_TYPES`
 
 Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD`.
+
+### `TUPLE_PRICE_TYPES`, `TUPLE_LOAN_LEGS` e `TUPLE_SIDES`
+
+Os valores aceitos por `Position.tipo_preco` (`MRKT`, `INDC`, `OFFR`, `BIDE`), por
+`Position.ponta_emprestimo` (`doador`, `tomador`) e por `Position.lado` (`C`, `V`).
 
 Todo CNPJ (`cnpj` do portfólio e da posição, `cnpj_gestor`, `cnpj_administrador`) sai sem
 máscara, nas duas versões, para que os quadros de posições se juntem por `cnpj` e `cnpj_carteira`: 14 caracteres, com o CNPJ
