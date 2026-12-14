@@ -177,22 +177,6 @@ uv = ["uv (>=0.1.18)"]
 virtualenv = ["virtualenv (>=20.36.1)"]
 
 [[package]]
-name = "businesstimedelta"
-version = "1.0.1"
-description = "Timedelta for business time. Supports exact amounts of time (hours, seconds), custom schedules, holidays, and time zones."
-optional = false
-python-versions = "*"
-groups = ["main"]
-files = [
-    {file = "businesstimedelta-1.0.1-py3-none-any.whl", hash = "sha256:3c90ecfc1e11c3493fd3dfebb0b35e998f29d45ea3ad54cbec5dc2c78ebc70d5"},
-    {file = "businesstimedelta-1.0.1.tar.gz", hash = "sha256:93f41276f7a05592a8d6aa1e20ae0c013d504e6f346bfc433df2ac6ca65f03b4"},
-]
-
-[package.dependencies]
-holidays = "*"
-pytz = "*"
-
-[[package]]
 name = "certifi"
 version = "2026.11.20"
 description = "Python package for providing Mozilla's CA Bundle."
@@ -1045,21 +1029,6 @@ python-dateutil = ">=2.8.1"
 
 [package.extras]
 dev = ["flake8", "markdown", "twine", "wheel"]
-
-[[package]]
-name = "holidays"
-version = "0.99"
-description = "Open World Holidays Framework"
-optional = false
-python-versions = ">=3.10"
-groups = ["main"]
-files = [
-    {file = "holidays-0.99-py3-none-any.whl", hash = "sha256:bc47cefa781dbc6415e782767dea013794146cc629845354b393c53cdee90c64"},
-    {file = "holidays-0.99.tar.gz", hash = "sha256:9ef8278cdfb67dbd93309ec9b30c30609ab35fd57cb207ce4593f80dc91196f5"},
-]
-
-[package.dependencies]
-python-dateutil = ">=2.9.0.post0,<3"
 
 [[package]]
 name = "id"
@@ -2667,37 +2636,6 @@ files = [
 wcwidth = ">=0.1.4"
 
 [[package]]
-name = "pure-schema-regimes"
-version = "0.1.0"
-description = "Per-regime schema adapters for series that change columns mid-series (zero-dependency)"
-optional = false
-python-versions = "<4.0,>=3.11"
-groups = ["main"]
-files = [
-    {file = "pure_schema_regimes-0.1.0-py3-none-any.whl", hash = "sha256:0a731bdad4f1983acf0bff87cde634d65a6315ed440b34e44ea330f760ffad72"},
-    {file = "pure_schema_regimes-0.1.0.tar.gz", hash = "sha256:3750704a214f13c1c8eb1ec3f3738410491998146349c398dfd99d964c0eb44c"},
-]
-
-[[package]]
-name = "purecalendars"
-version = "4.1.1"
-description = "Holiday calendars and business-day arithmetic for Brazilian and US markets, computed offline."
-optional = false
-python-versions = "<4.0,>=3.11"
-groups = ["main"]
-files = [
-    {file = "purecalendars-4.1.1-py3-none-any.whl", hash = "sha256:aada71e80d778f0b7880807a6599e055b48df063e483fc22ae8a7d697b5a3186"},
-    {file = "purecalendars-4.1.1.tar.gz", hash = "sha256:23be83d992465e697ba2b13fe330cfbbff40e2a7826d61541e4fc915500858d8"},
-]
-
-[package.dependencies]
-businesstimedelta = ">=1.0.1,<2.0.0"
-holidays = ">=0.99,<0.100"
-pandas = ">=2.1.0"
-python-dateutil = ">=2.9.0.post0,<3.0.0"
-tzdata = ">=2026.2,<2027.0"
-
-[[package]]
 name = "purepii-br"
 version = "2.1.0"
 description = "Valida, aplica e remove a máscara dos documentos do Brasil"
@@ -2908,18 +2846,6 @@ files = [
 
 [package.dependencies]
 filelock = ">=3.16.1"
-
-[[package]]
-name = "pytz"
-version = "2026.6"
-description = "World timezone definitions, modern and historical"
-optional = false
-python-versions = "*"
-groups = ["main"]
-files = [
-    {file = "pytz-2026.6-py2.py3-none-any.whl", hash = "sha256:7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3"},
-    {file = "pytz-2026.6.tar.gz", hash = "sha256:3b0fc2727707663d6e517936f444fd8a8b240f1fc32f4bf7ee03274245945284"},
-]
 
 [[package]]
 name = "pywin32-ctypes"
@@ -3614,6 +3540,7 @@ description = "Provider of IANA time zone data"
 optional = false
 python-versions = ">=2"
 groups = ["main"]
+markers = "sys_platform == \"win32\" or sys_platform == \"emscripten\""
 files = [
     {file = "tzdata-2026.6-py2.py3-none-any.whl", hash = "sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"},
     {file = "tzdata-2026.6.tar.gz", hash = "sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d"},
@@ -3927,4 +3854,4 @@ xsd = ["lxml"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4.0"
-content-hash = "99b45931053ce09265ed2a974e5ee9f8198ffae63b4e6f76ef1a303a5d81e468"
+content-hash = "ddf9766e082938788ee0b70c911a0ed3732715954b4b3fe5cc6b7bdb511ce074"
