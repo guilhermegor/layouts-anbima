@@ -132,6 +132,18 @@ no arquivo), `codigo`, `isin`, `cnpj`, `quantidade`, `preco_unitario`, `valor`, 
 na 4.01, `D`), `vencimento` e `campos` (todos os campos crus do bloco). A propriedade `is_derivativo`
 diz se o `tipo` está em `TUPLE_DERIVATIVE_TYPES`.
 
+### `Position.exposicao`
+
+Exposição nocional, em `Decimal` (contexto de 80 dígitos), com o sinal de `valor` (negativa para
+a ponta vendida, `lado == "V"`). Nunca é um palpite: falta de insumo no arquivo dá `None`.
+
+| Classe | Fórmula |
+|--------|---------|
+| `FUTU`, 5.0 | `quantidade` × `preco_unitario` (`PricDtls` `MRKT`) × `FinInstrmAttrbts/CtrctSz/Unit`; `None` se faltar qualquer um |
+| `FUTU`, 4.01 | `vltotalpos`, o nocional que o arquivo já traz (a 4.01 não tem multiplicador); `None` se ausente |
+| `OPTN` | nocional simples, não ajustado por delta: `quantidade` × preço de exercício (4.01 `precoexercicio`; 5.0 `StrkPric`, senão `ExrcPric`) × `CtrctSz` (5.0, 1 quando ausente); `None` sem preço de exercício |
+| demais | igual a `valor` |
+
 ### `TUPLE_DERIVATIVE_TYPES`
 
 Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD`.
