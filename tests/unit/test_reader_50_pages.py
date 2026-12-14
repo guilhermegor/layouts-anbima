@@ -260,7 +260,7 @@ def test_read_50_units_stay_the_quantity() -> None:
 def test_read_50_utc_offset_keeps_the_written_calendar_date() -> None:
     """``DtTm`` 23:30 at -03:00 is the 3rd as written, not the 4th in UTC."""
     str_xml = BYTES_PAGED.decode().replace(
-        "<doc:Dt>2026-12-03</doc:Dt>", "<doc:DtTm>2026-12-03T23:30:00-03:00</doc:DtTm>"
+        "<doc:Dt>2026-12-03</doc:Dt>", "<doc:DtTm>2026-12-03T23:30:00-03:00</doc:DtTm>", 1
     )
     assert read_portfolios(str_xml.encode())[0].data_posicao.isoformat() == "2026-12-03"
 
@@ -270,7 +270,7 @@ def test_read_50_unknown_report_child_is_refused() -> None:
     str_xml = BYTES_PAGED.decode().replace(
         "</doc:SctiesBalAcctgRpt>", "<doc:Mystery>x</doc:Mystery></doc:SctiesBalAcctgRpt>", 1
     )
-    with pytest.raises(ValueError, match="unknown 5.0 element <Mystery>"):
+    with pytest.raises(ValueError, match="unknown 5.0 element.*<Mystery>"):
         read_portfolios(str_xml.encode())
 
 
@@ -279,7 +279,7 @@ def test_read_50_unknown_sub_account_child_is_refused() -> None:
     str_xml = BYTES_PAGED.decode().replace(
         "</doc:SubAcctDtls>", "<doc:Mystery>x</doc:Mystery></doc:SubAcctDtls>", 1
     )
-    with pytest.raises(ValueError, match="unknown 5.0 element <Mystery>"):
+    with pytest.raises(ValueError, match="unknown 5.0 element.*<Mystery>"):
         read_portfolios(str_xml.encode())
 
 
@@ -302,3 +302,60 @@ def test_read_50_and_401_give_the_same_cnpj_for_the_same_fund() -> None:
     )
     cnpj_401 = read_portfolios((PATH_DATA / "posicao_401_fundo.xml").read_bytes())[0].cnpj
     assert read_portfolios(str_masked.encode())[0].cnpj == cnpj_401
+
+
+def test_read_50_all_unknown_elements_are_named() -> None:
+    """Every unknown element is in the message, not only the first."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>",
+        "<doc:Alpha>x</doc:Alpha><doc:Beta>y</doc:Beta></doc:SctiesBalAcctgRpt>",
+        1,
+    )
+    with pytest.raises(ValueError, match="<Alpha>, <Beta>"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_level_1_warning_names_the_position() -> None:
+    """The warning carries the ISIN or id, so each position is told apart."""
+    with pytest.warns(UserWarning, match=r"position \S+ has no TABELA NIVEL 1"):
+        read_portfolios(_without_level_1())
+
+
+def test_read_50_intermediary_info_is_an_allowed_child() -> None:
+    """``IntrmyInf`` is in ``semt.003.001.04``, so it is not refused as unknown."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>", "<doc:IntrmyInf/></doc:SctiesBalAcctgRpt>", 1
+    )
+    assert len(read_portfolios(str_xml.encode())) == 1
+
+
+@pytest.mark.parametrize(
+    ("str_closing", "str_child"),
+    [
+        ("</doc:SctiesBalAcctgRpt>", "<doc:AltrnRptgCcyTtlAmts/>"),
+        ("</doc:SctiesBalAcctgRpt>", "<doc:AcctOwnr/><doc:AcctSvcr/><doc:SfkpgAcct/>"),
+        ("</doc:SubAcctDtls>", "<doc:AcctOwnr/>"),
+    ],
+)
+def test_read_50_schema_listed_children_are_allowed(*, str_closing: str, str_child: str) -> None:
+    """Children ``semt.003.001.04`` lists (report and sub-account level) are not refused."""
+    str_xml = BYTES_PAGED.decode().replace(str_closing, f"{str_child}{str_closing}", 1)
+    assert len(read_portfolios(str_xml.encode())) == 1
+
+
+def test_read_50_unknown_element_wins_over_missing_date() -> None:
+    """The structure check runs first, so an unknown element is named even without a date."""
+    str_xml = BYTES_PAGED.decode().replace(
+        "</doc:SctiesBalAcctgRpt>", "<doc:Mystery>x</doc:Mystery></doc:SctiesBalAcctgRpt>", 1
+    )
+    str_xml = re.sub(r"<doc:StmtDtTm>.*?</doc:StmtDtTm>", "", str_xml, count=1, flags=re.DOTALL)
+    with pytest.raises(ValueError, match="<Mystery>"):
+        read_portfolios(str_xml.encode())
+
+
+@pytest.mark.parametrize("str_closing", ["</doc:SctiesBalAcctgRpt>", "</doc:SubAcctDtls>"])
+def test_read_50_supplementary_data_is_refused(str_closing: str) -> None:
+    """``semt.003.001.04`` lists ``SplmtryData`` only on a position, so these levels refuse it."""
+    str_xml = BYTES_PAGED.decode().replace(str_closing, f"<doc:SplmtryData/>{str_closing}", 1)
+    with pytest.raises(ValueError, match="<SplmtryData>"):
+        read_portfolios(str_xml.encode())
