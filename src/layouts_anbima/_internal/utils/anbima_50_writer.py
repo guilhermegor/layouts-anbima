@@ -20,6 +20,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import ROUND_DOWN, Decimal
 from functools import reduce
+import re
 from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
     Element,
     SubElement,
@@ -936,17 +937,17 @@ def _write_account(element_report: Element, *, cls_portfolio: Portfolio) -> None
 
 
 @type_checker
-def _write_other_ids(element_instrument: Element, *, dict_ids: dict[str, str]) -> None:
+def _write_other_ids(element_instrument: Element, *, list_ids: list[tuple[str, str]]) -> None:
     """Append an ``OthrId`` (``Id`` and ``Tp/Prtry``) per identifier to a ``FinInstrmId``.
 
     Parameters
     ----------
     element_instrument : xml.etree.ElementTree.Element
         The ``FinInstrmId`` element.
-    dict_ids : dict[str, str]
-        Identifier by type, e.g. ``TICKER``.
+    list_ids : list of tuple of (str, str)
+        ``(type, identifier)`` pairs, e.g. ``("TICKER", "PETR4")``; a type may repeat.
     """
-    for str_type, str_id in dict_ids.items():
+    for str_type, str_id in list_ids:
         element_other = SubElement(element_instrument, _qualified("doc", str_name="OthrId"))
         _write_leaves(element_other, list_leaves=[("Id", str_id), ("Tp/Prtry", str_type)])
 
@@ -1252,8 +1253,10 @@ def _position_fields(cls_position: Position) -> dict[str, str]:
 
 
 @type_checker
-def _id_entries(dict_fields: dict[str, str]) -> dict[str, str]:
-    """Return the ``OthrId:<type>`` fields as identifier by type.
+def _id_entries(dict_fields: dict[str, str]) -> list[tuple[str, str]]:
+    """Return the ``OthrId:<type>`` fields as ``(type, identifier)`` pairs.
+
+    The reader keys a repeated type ``OthrId:<type>#2``, ``#3``...; the suffix is dropped.
 
     Parameters
     ----------
@@ -1262,14 +1265,14 @@ def _id_entries(dict_fields: dict[str, str]) -> dict[str, str]:
 
     Returns
     -------
-    dict[str, str]
-        Identifier by type.
+    list of tuple of (str, str)
+        Type and identifier, in field order.
     """
-    return {
-        str_key.removeprefix(STR_OTHER_ID): str_text
+    return [
+        (re.sub(r"#\d+$", "", str_key.removeprefix(STR_OTHER_ID)), str_text)
         for str_key, str_text in dict_fields.items()
         if str_key.startswith(STR_OTHER_ID)
-    }
+    ]
 
 
 @type_checker
@@ -1310,7 +1313,7 @@ def _write_fields(element_balance: Element, *, dict_fields: dict[str, str]) -> N
         Text by ``A/B/C`` path or ``OthrId:<type>``; ``path@Attr`` entries set an attribute.
     """
     element_instrument = _enter(element_balance, _qualified("doc", str_name="FinInstrmId"))
-    _write_other_ids(element_instrument, dict_ids=_id_entries(dict_fields))
+    _write_other_ids(element_instrument, list_ids=_id_entries(dict_fields))
     _write_leaves(element_balance, list_leaves=_plain_leaves(dict_fields))
     _write_currencies(element_balance, dict_fields=dict_fields)
     _sort_groups(element_balance)

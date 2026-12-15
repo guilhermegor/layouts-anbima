@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from layouts_anbima import Position, read_portfolios
+from layouts_anbima import Position, read_portfolios, write_50
 
 
 PATH_50 = Path(__file__).resolve().parent / "data" / "posicao_50_fundo.xml"
@@ -262,3 +262,14 @@ def test_read_50_repeated_othrid_type_keeps_every_id_in_campos() -> None:
     )
     dict_campos = read_portfolios(bytes_xml)[0].posicoes[1].campos
     assert (dict_campos["OthrId:BVMF"], dict_campos["OthrId:BVMF#2"]) == ("DOL", "WDO")
+
+
+def test_write_50_repeated_othrid_type_is_written_without_the_suffix() -> None:
+    """A repeated ``OthrId`` type is written twice under its own type, never as ``BVMF#2``."""
+    bytes_xml = PATH_50.read_bytes().replace(
+        b"<doc:OthrId><doc:Id>DOL</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>",
+        b"<doc:OthrId><doc:Id>DOL</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>"
+        b"<doc:OthrId><doc:Id>WDO</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>",
+        1,
+    )
+    assert b"BVMF#2" not in write_50(read_portfolios(bytes_xml)[0])
