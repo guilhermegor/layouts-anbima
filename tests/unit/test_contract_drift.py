@@ -313,3 +313,93 @@ def test_set_pinned_date_refuses_a_missing_pinned_line() -> None:
         pin.set_pinned_date(
             "oracles:\n  - file: a.xsd\n    url: u\n", str_file="a.xsd", str_date="x"
         )
+
+
+def _section(str_name: str, *, int_lines: int = 0) -> str:
+    """Return a report section shaped like ``check_entry``'s, with a fenced diff."""
+    str_body = "\n".join("+x" * 20 for _ in range(int_lines))
+    return f"### `{str_name}`\n\n````diff\n{str_body}\n````"
+
+
+def test_truncate_report_keeps_a_report_at_the_cap_and_cuts_one_char_over() -> None:
+    """The boundary is inclusive: exactly the cap is unchanged, one more is cut."""
+    str_at_cap = "x" * drift._MAX_REPORT_CHARS
+    str_over = "x" * (drift._MAX_REPORT_CHARS + 1)
+    tuple_checks = (
+        drift.truncate_report(str_at_cap) == str_at_cap,
+        len(drift.truncate_report(str_over)) <= drift._MAX_REPORT_CHARS,
+        drift.truncate_report(str_over) != str_over,
+    )
+    assert tuple_checks == (True, True, True)
+
+
+def test_truncate_report_cuts_at_a_section_boundary_and_names_the_omitted_files() -> None:
+    """No fence is left open, and a reader can see which contracts were dropped."""
+    list_sections = [_section(f"f{n}.xsd", int_lines=40) for n in range(40)]
+    str_out = drift.truncate_report("\n\n".join(list_sections))
+    str_head, _, str_tail = str_out.partition("\n\n_... report truncated")
+    tuple_checks = (
+        len(str_out) <= drift._MAX_REPORT_CHARS,
+        str_head.count("````") % 2,
+        str_head.endswith("````"),
+        "`f39.xsd`" in str_tail,
+        "`f0.xsd`" in str_head,
+    )
+    assert tuple_checks == (True, 0, True, True, True)
+
+
+def test_truncate_report_names_the_section_a_hard_cut_splits() -> None:
+    """A section cut mid-diff is named, so no contract looks complete when it is not."""
+    str_out = drift.truncate_report(_section("big.xsd", int_lines=5_000))
+    assert "Truncated: `big.xsd`" in str_out
+
+
+def test_truncate_report_caps_the_named_omissions_and_counts_the_rest() -> None:
+    """Past ten omitted sections the notice names ten and counts the remainder."""
+    list_sections = [_section(f"f{n}.xsd", int_lines=25) for n in range(100)]
+    str_out = drift.truncate_report("\n\n".join(list_sections))
+    assert (str_out.count(".xsd`,") + 1, " more._" in str_out) == (10, True)
+
+
+def test_truncate_report_closes_the_fence_when_one_section_alone_is_too_big() -> None:
+    """A single oversized section is hard-cut, but its fence is still closed."""
+    str_out = drift.truncate_report(_section("big.xsd", int_lines=5_000))
+    tuple_checks = (len(str_out) <= drift._MAX_REPORT_CHARS, str_out.count("````") % 2)
+    assert tuple_checks == (True, 0)
+
+
+def test_truncate_report_counts_characters_not_bytes() -> None:
+    """GitHub's limit is in characters, so accented text is not cut early."""
+    str_accented = "ã" * drift._MAX_REPORT_CHARS
+    assert drift.truncate_report(str_accented) == str_accented
+
+
+def test_main_truncates_an_oversized_report_with_a_visible_notice(
+    tmp_path: Path, *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A report past GitHub's body cap is cut to the limit and says so."""
+    str_huge = "x" * (drift._MAX_REPORT_CHARS * 2)
+    monkeypatch.setattr(drift, "build_report", lambda *args, **kwargs: (str_huge, [], []))
+    path_registry = tmp_path / "oracles.yaml"
+    path_report = tmp_path / "report.md"
+    path_registry.write_text(f"oracles:\n  - file: a.xsd\n    url: {_URL}\n", encoding="utf-8")
+    drift.main(fn_download=_fail, path_registry=path_registry, path_report=path_report)
+    str_written = path_report.read_text(encoding="utf-8")
+    tuple_checks = (
+        len(str_written) <= drift._MAX_REPORT_CHARS,
+        "report truncated" in str_written,
+    )
+    assert tuple_checks == (True, True)
+
+
+def test_main_leaves_a_report_under_the_limit_unchanged(
+    tmp_path: Path, *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A report under the cap is written byte for byte."""
+    str_small = "### `a.xsd`\n\n+<b/>"
+    monkeypatch.setattr(drift, "build_report", lambda *args, **kwargs: (str_small, [], []))
+    path_registry = tmp_path / "oracles.yaml"
+    path_report = tmp_path / "report.md"
+    path_registry.write_text(f"oracles:\n  - file: a.xsd\n    url: {_URL}\n", encoding="utf-8")
+    drift.main(fn_download=_fail, path_registry=path_registry, path_report=path_report)
+    assert path_report.read_text(encoding="utf-8") == str_small
