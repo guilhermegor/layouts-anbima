@@ -103,6 +103,7 @@ STR_PAR_VALUE = "PARV"
 INT_AMOUNT_INTEGER_DIGITS = 13
 INT_AMOUNT_DECIMALS = 5
 INT_PRICE_DECIMALS = 13
+INT_PRICE_TOTAL_DIGITS = 18
 INT_CPF_DIGITS = 11
 
 
@@ -245,8 +246,7 @@ def _amount_text(decimal_value: Decimal, *, int_decimals: int = INT_AMOUNT_DECIM
     """Format a financial amount for the 5.0 schema: 13 integer digits, capped decimal places.
 
     Excess decimal places are cut (``ROUND_DOWN``), never rounded up. The default cap fits the
-    plain amount types; ``PricDtls/Val/Amt`` is the 13-decimal type and passes
-    ``INT_PRICE_DECIMALS``.
+    plain amount types; ``PricDtls/Val/Amt`` goes through ``_price_text``.
 
     Parameters
     ----------
@@ -274,6 +274,35 @@ def _amount_text(decimal_value: Decimal, *, int_decimals: int = INT_AMOUNT_DECIM
         decimal_value.quantize(Decimal(1).scaleb(-int_decimals), rounding=ROUND_DOWN)
         if len(str_text.partition(".")[2]) > int_decimals
         else decimal_value
+    )
+
+
+@type_checker
+def _price_text(decimal_value: Decimal) -> str:
+    """Format ``PricDtls/Val/Amt``: 13 decimal places, 18 digits in total.
+
+    The schema type limits both ``fractionDigits`` (13) and ``totalDigits`` (18), so a large
+    integer part leaves fewer decimal places. Excess places are cut (``ROUND_DOWN``).
+
+    Parameters
+    ----------
+    decimal_value : decimal.Decimal
+        The price or quota value.
+
+    Returns
+    -------
+    str
+        Positional text within both limits.
+
+    Raises
+    ------
+    ValueError
+        When the number is not finite or its integer part has more than 13 digits.
+    """
+    int_integer_digits = max(decimal_value.adjusted() + 1, 1)
+    return _amount_text(
+        decimal_value,
+        int_decimals=min(INT_PRICE_DECIMALS, INT_PRICE_TOTAL_DIGITS - int_integer_digits),
     )
 
 
@@ -883,9 +912,7 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
         "AggtBal/ShrtLngInd": "LONG",
         "AggtBal/Qty/Qty/Qty/Unit": _amount_text(_fund_quota_count(cls_portfolio)),
         "PricDtls/Tp/Cd": "NAVL",
-        "PricDtls/Val/Amt": _amount_text(
-            cls_portfolio.valor_cota or Decimal(0), int_decimals=INT_PRICE_DECIMALS
-        ),
+        "PricDtls/Val/Amt": _price_text(cls_portfolio.valor_cota or Decimal(0)),
         "PricDtls/ValTp/ValTp": STR_PAR_VALUE,
         **dict(_amount_leaves("AcctBaseCcyAmts/HldgVal", decimal_value=decimal_pl)),
     }
@@ -1097,7 +1124,7 @@ def _price_fields(cls_position: Position) -> dict[str, str | None]:
         "PricDtls/Val/Amt": (
             None
             if cls_position.preco_unitario is None
-            else _amount_text(cls_position.preco_unitario, int_decimals=INT_PRICE_DECIMALS)
+            else _price_text(cls_position.preco_unitario)
         ),
         "PricDtls/ValTp/ValTp": STR_PAR_VALUE if bool_price else None,
     }
