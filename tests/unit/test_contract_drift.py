@@ -348,6 +348,13 @@ def test_truncate_report_cuts_at_a_section_boundary_and_names_the_omitted_files(
     assert tuple_checks == (True, 0, True, True, True)
 
 
+def test_truncate_report_caps_the_named_omissions_and_counts_the_rest() -> None:
+    """Past ten omitted sections the notice names ten and counts the remainder."""
+    list_sections = [_section(f"f{n}.xsd", int_lines=25) for n in range(100)]
+    str_out = drift.truncate_report("\n\n".join(list_sections))
+    assert (str_out.count(".xsd`,") + 1, " more._" in str_out) == (10, True)
+
+
 def test_truncate_report_closes_the_fence_when_one_section_alone_is_too_big() -> None:
     """A single oversized section is hard-cut, but its fence is still closed."""
     str_out = drift.truncate_report(_section("big.xsd", int_lines=5_000))
