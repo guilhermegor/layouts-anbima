@@ -1269,10 +1269,30 @@ def _id_entries(dict_fields: dict[str, str]) -> list[tuple[str, str]]:
         Type and identifier, in field order.
     """
     return [
-        (re.sub(r"#\d+$", "", str_key.removeprefix(STR_OTHER_ID)), str_text)
+        (_unrepeated(str_key, dict_fields=dict_fields).removeprefix(STR_OTHER_ID), str_text)
         for str_key, str_text in dict_fields.items()
         if str_key.startswith(STR_OTHER_ID)
     ]
+
+
+@type_checker
+def _unrepeated(str_key: str, *, dict_fields: dict[str, str]) -> str:
+    """Drop the reader's ``#n`` repeat suffix, only when the unsuffixed key is also a field.
+
+    Parameters
+    ----------
+    str_key : str
+        An ``OthrId:<type>`` key.
+    dict_fields : dict[str, str]
+        Fields of a position.
+
+    Returns
+    -------
+    str
+        The key without a repeat suffix; a lone type that ends in ``#n`` stays whole.
+    """
+    str_base = re.sub(r"#\d+$", "", str_key)
+    return str_base if str_base in dict_fields else str_key
 
 
 @type_checker

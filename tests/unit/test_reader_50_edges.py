@@ -272,4 +272,18 @@ def test_write_50_repeated_othrid_type_is_written_without_the_suffix() -> None:
         b"<doc:OthrId><doc:Id>WDO</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>",
         1,
     )
-    assert b"BVMF#2" not in write_50(read_portfolios(bytes_xml)[0])
+    bytes_out = write_50(read_portfolios(bytes_xml)[0])
+    dict_campos = read_portfolios(bytes_out)[0].posicoes[1].campos
+    assert (dict_campos["OthrId:BVMF"], dict_campos["OthrId:BVMF#2"], b"BVMF#2" in bytes_out) == (
+        "DOL",
+        "WDO",
+        False,
+    )
+
+
+def test_write_50_single_othrid_type_ending_in_a_number_is_kept() -> None:
+    """A lone proprietary type such as ``FOO#2`` is not mistaken for a repeat and kept whole."""
+    bytes_xml = PATH_50.read_bytes().replace(
+        b"<doc:Prtry>BVMF</doc:Prtry>", b"<doc:Prtry>FOO#2</doc:Prtry>", 1
+    )
+    assert b"<doc:Prtry>FOO#2</doc:Prtry>" in write_50(read_portfolios(bytes_xml)[0])
