@@ -18,6 +18,7 @@ import importlib.util
 from pathlib import Path
 
 from hypothesis import given, settings, strategies as st
+from purepii_br import is_valid_cnpj
 import pytest
 
 from layouts_anbima import Portfolio, Position, read_portfolios, write_50, write_401
@@ -59,7 +60,42 @@ _TEXT = (
     .map(str.strip)
     .filter(bool)
 )
-_CNPJ = st.text(alphabet="0123456789", min_size=14, max_size=14)
+_CNPJ_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def _cnpj_with_check_digits(str_base: str) -> str:  # complexity-ok: check-digit loop and rule
+    """Append the two check digits to a 12-character alphanumeric CNPJ base.
+
+    Each character counts as its ASCII code minus 48, weighted 2..9 from the right,
+    modulo 11 (Receita Federal, alphanumeric CNPJ technical note, 2024).
+
+    Parameters
+    ----------
+    str_base : str
+        Twelve characters from ``[0-9A-Z]``.
+
+    Returns
+    -------
+    str
+        The 14-character CNPJ.
+    """
+    for _ in range(2):
+        int_rest = (
+            sum(
+                (ord(str_char) - 48) * (int_idx % 8 + 2)
+                for int_idx, str_char in enumerate(reversed(str_base))
+            )
+            % 11
+        )
+        str_base += str(0 if int_rest < 2 else 11 - int_rest)
+    return str_base
+
+
+_CNPJ = (
+    st.text(alphabet=_CNPJ_CHARS, min_size=12, max_size=12)
+    .map(_cnpj_with_check_digits)
+    .filter(is_valid_cnpj)
+)
 _CPF = st.text(alphabet="0123456789", min_size=11, max_size=11)
 _ISIN = st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", min_size=12, max_size=12)
 _SIDES = st.sampled_from(["C", "V"])
@@ -428,3 +464,18 @@ def test_hypothesis_profile_is_selected_from_the_environment(
     finally:
         settings.load_profile(str_previous)
     assert tup_seen == tup_expected
+
+
+@given(str_cnpj=_CNPJ)
+def test_drawn_cnpj_has_valid_check_digits(str_cnpj: str) -> None:
+    """Every drawn CNPJ, letters included, passes ``purepii_br`` validation.
+
+    The strategy filters on the same validator, which rejects repeated-character CNPJs
+    such as all zeros; this guards the check-digit arithmetic that precedes the filter.
+
+    Parameters
+    ----------
+    str_cnpj : str
+        A generated alphanumeric CNPJ.
+    """
+    assert is_valid_cnpj(str_cnpj)
