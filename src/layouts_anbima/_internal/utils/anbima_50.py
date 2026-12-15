@@ -746,6 +746,42 @@ def _level_1(dict_ids: dict[str, str], *, str_label: str) -> str:
 
 
 @type_checker
+def _side(element_balance: Element, *, str_label: str) -> str | None:
+    """Return the position's side (``C`` or ``V``); ``None`` when it is empty or unrecognised.
+
+    An unrecognised ``ShrtLngInd`` keeps the position as read (``None``) and warns, so a short
+    position with a misspelled side code is not silently read as unsigned. An absent
+    ``ShrtLngInd`` stays silent.
+
+    Parameters
+    ----------
+    element_balance : xml.etree.ElementTree.Element
+        A ``BalForSubAcct`` element.
+    str_label : str
+        How to name the position in the warning (its ISIN, else its first identifier).
+
+    Returns
+    -------
+    str or None
+        The side from ``DICT_SIDES``, else ``None``.
+
+    References
+    ----------
+    .. [1] ANBIMA, "Manual de Layout de Posicao 5.0", ``ShortLong1Code`` (``SHOR``, ``LONG``);
+       XSD oracle: https://www.rtm.net.br/ (``semt.003.001.04_BR``).
+    """
+    str_raw = _text(element_balance, str_path="AggtBal/ShrtLngInd")
+    if str_raw is not None and str_raw not in DICT_SIDES:
+        warnings.warn(
+            f"position {str_label}: ShrtLngInd {str_raw!r} is not one of {sorted(DICT_SIDES)}; "
+            "the side is left empty",
+            UserWarning,
+            stacklevel=3,
+        )
+    return DICT_SIDES.get(str_raw or "")
+
+
+@type_checker
 def _read_position(element_balance: Element) -> Position:
     """Read one ``BalForSubAcct``.
 
@@ -761,7 +797,8 @@ def _read_position(element_balance: Element) -> Position:
     """
     dict_ids = _other_ids(_find(element_balance, str_path="FinInstrmId"))
     str_isin = _text(element_balance, str_path="FinInstrmId/ISIN")
-    str_bloco = _level_1(dict_ids, str_label=str_isin or next(iter(dict_ids.values()), "?"))
+    str_label = str_isin or next(iter(dict_ids.values()), "?")
+    str_bloco = _level_1(dict_ids, str_label=str_label)
     str_quantidade = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/Unit")
     str_nominal = _text(element_balance, str_path="AggtBal/Qty/Qty/Qty/FaceAmt")
     str_tipo_preco, str_preco = _position_price(_price_entries(element_balance))
@@ -784,7 +821,7 @@ def _read_position(element_balance: Element) -> Position:
         preco_unitario=to_decimal(str_preco, str_field="PricDtls"),
         tipo_preco=str_tipo_preco,
         valor=_signed_amount(element_balance, str_path="AcctBaseCcyAmts/HldgVal"),
-        lado=DICT_SIDES.get(_text(element_balance, str_path="AggtBal/ShrtLngInd") or ""),
+        lado=_side(element_balance, str_label=str_label),
         vencimento=to_date(str_vencimento, str_field=str_date_tag),
         campos={
             **_leaf_fields(element_balance),

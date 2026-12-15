@@ -762,3 +762,53 @@ def test_exposicao_401_other_classes_equal_valor(path_file: Path) -> None:
     bool_has_valor = any(decimal_valor is not None for decimal_valor in list_valor)
     list_exposicao = [cls_position.exposicao for cls_position in list_others]
     assert (bool_has_valor, list_exposicao) == (True, list_valor)
+
+
+def _read_50_side(str_side: str | None) -> tuple[Position, list[str]]:
+    """Read the synthetic 5.0 fund with its future's ``ShrtLngInd`` replaced, recording warnings.
+
+    Parameters
+    ----------
+    str_side : str or None
+        New ``ShrtLngInd`` text; ``None`` removes the element.
+
+    Returns
+    -------
+    tuple of (Position, list of str)
+        The future and the ``UserWarning`` texts the read emits.
+    """
+    str_old = "<doc:ShrtLngInd>SHOR</doc:ShrtLngInd>"
+    str_new = "" if str_side is None else f"<doc:ShrtLngInd>{str_side}</doc:ShrtLngInd>"
+    bytes_xml = PATH_50.read_text(encoding="utf-8").replace(str_old, str_new).encode()
+    with warnings.catch_warnings(record=True) as list_record:
+        warnings.simplefilter("always")
+        list_positions = read_portfolios(bytes_xml)[0].posicoes
+    return next(p for p in list_positions if p.tipo == "FUTU"), [
+        str(cls_warning.message)
+        for cls_warning in list_record
+        if issubclass(cls_warning.category, UserWarning)
+    ]
+
+
+def test_side_50_unrecognised_shrtlngind_reads_as_none() -> None:
+    """An unrecognised ``ShrtLngInd`` keeps the position with ``lado=None``."""
+    cls_future, _ = _read_50_side("SHRT")
+    assert cls_future.lado is None
+
+
+def test_side_50_unrecognised_shrtlngind_warns_once_naming_the_code() -> None:
+    """The warning is emitted once and names the unrecognised code."""
+    _, list_messages = _read_50_side("SHRT")
+    assert [("'SHRT'" in str_message) for str_message in list_messages] == [True]
+
+
+def test_side_50_absent_shrtlngind_does_not_warn() -> None:
+    """A position with no ``ShrtLngInd`` reads as ``lado=None`` and emits no warning."""
+    cls_future, list_messages = _read_50_side(None)
+    assert (cls_future.lado, list_messages) == (None, [])
+
+
+def test_side_50_recognised_shrtlngind_does_not_warn() -> None:
+    """A recognised code reads its side and stays silent."""
+    cls_future, list_messages = _read_50_side("SHOR")
+    assert (cls_future.lado, list_messages) == ("V", [])
