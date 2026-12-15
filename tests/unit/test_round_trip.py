@@ -44,13 +44,26 @@ def _xsd_errors(bytes_xml: bytes) -> list[str]:
 
 
 _DATES = st.dates(min_value=date(1900, 1, 1), max_value=date(2100, 12, 31))
-_DECIMALS = st.decimals(
-    min_value=Decimal("-9999999999999.99999"),
-    max_value=Decimal("9999999999999.99999"),
-    allow_nan=False,
-    allow_infinity=False,
-    places=5,
-)
+
+
+def _decimals(int_places: int) -> st.SearchStrategy[Decimal]:
+    """Return decimals of at most ``int_places`` places, up to 13 integer digits.
+
+    The 5.0 writer truncates amounts and prices to 5 places (price 2.12345678 reads back as
+    2.12345), so 5.0 draws 5 places. The 4.01 writer keeps at least 8 (2.12345678 and
+    3.123456789 round-trip), so 4.01 draws 9 and the property can see a loss beyond 5.
+    """
+    return st.decimals(
+        min_value=Decimal("-9999999999999." + "9" * int_places),
+        max_value=Decimal("9999999999999." + "9" * int_places),
+        allow_nan=False,
+        allow_infinity=False,
+        places=int_places,
+    )
+
+
+_DECIMALS = _decimals(5)
+_DECIMALS_401 = _decimals(9)
 _TEXT = (
     st.text(
         alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ÁÉÍÓÚÃÕÇáéíóúãõç&<>",
@@ -180,9 +193,9 @@ def _position_of(str_bloco: str) -> st.SearchStrategy[Position]:
         codigo=_opt(_TEXT, drawn=len(cls_map.tuple_codigo) == 1),
         isin=_opt(_TEXT),
         cnpj=_opt(_CNPJ, drawn=bool(cls_map.str_cnpj)),
-        quantidade=_opt(_DECIMALS, drawn=bool(cls_map.tuple_quantidade)),
-        preco_unitario=_opt(_DECIMALS, drawn=bool(cls_map.str_preco)),
-        valor=_opt(_DECIMALS, drawn=bool(cls_map.tuple_valor)),
+        quantidade=_opt(_DECIMALS_401, drawn=bool(cls_map.tuple_quantidade)),
+        preco_unitario=_opt(_DECIMALS_401, drawn=bool(cls_map.str_preco)),
+        valor=_opt(_DECIMALS_401, drawn=bool(cls_map.tuple_valor)),
         lado=_opt(_SIDES),
         vencimento=_opt(_DATES, drawn=bool(cls_map.str_vencimento)),
     ).map(_consistent)
@@ -200,8 +213,8 @@ def _portfolio_of(*, is_fund: bool) -> st.SearchStrategy[Portfolio]:
         cnpj=_opt(_CNPJ if is_fund else st.one_of(_CNPJ, _CPF)),
         nome=_opt(_TEXT),
         data_posicao=_DATES,
-        patrimonio_liquido=_opt(_DECIMALS),
-        valor_cota=_opt(_DECIMALS, drawn=is_fund),
+        patrimonio_liquido=_opt(_DECIMALS_401),
+        valor_cota=_opt(_DECIMALS_401, drawn=is_fund),
         cnpj_gestor=_opt(_CNPJ),
         cnpj_administrador=_opt(_CNPJ, drawn=is_fund),
         posicoes=st.lists(_POSITIONS_401, max_size=8).map(tuple),
