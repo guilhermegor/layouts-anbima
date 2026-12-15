@@ -444,7 +444,8 @@ def _warn_side_missing(dict_campos: dict[str, str], *, cls_position: Position) -
     if str_raw is None or cls_position.lado is not None:
         return
     warnings.warn(
-        f"classeoperacao {str_raw!r} gives no side; the notional keeps its sign as written",
+        f"{cls_position.bloco} {cls_position.codigo}: classeoperacao {str_raw!r} gives no side; "
+        "the notional keeps its sign as written",
         UserWarning,
         stacklevel=3,
     )

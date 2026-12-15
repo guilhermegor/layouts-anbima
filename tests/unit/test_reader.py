@@ -481,6 +481,56 @@ def _read_with_warnings(bytes_xml: bytes, *, str_block: str) -> tuple[Position, 
     ]
 
 
+def _future_xml(*, str_total: str, str_classe: str) -> bytes:
+    """Return the 4.01 fixture with the future's ``vltotalpos`` and ``classeoperacao`` set.
+
+    Parameters
+    ----------
+    str_total : str
+        New ``vltotalpos``.
+    str_classe : str
+        New ``classeoperacao`` text (may be empty).
+
+    Returns
+    -------
+    bytes
+        The edited document.
+    """
+    return (
+        PATH_401.read_bytes()
+        .replace(b"<vltotalpos>-2750000.00<", f"<vltotalpos>{str_total}<".encode(), 1)
+        .replace(b"<classeoperacao>V<", f"<classeoperacao>{str_classe}<".encode(), 1)
+    )
+
+
+def _option_xml(*, str_quantidade: str, str_classe: str) -> bytes:
+    """Return the 4.01 blocks fixture with the ``opcoesderiv`` option given a strike and side.
+
+    The edit is confined to the ``opcoesderiv`` block, so it cannot land in another one.
+
+    Parameters
+    ----------
+    str_quantidade : str
+        New ``quantidade`` of the option.
+    str_classe : str
+        ``classeoperacao`` text to add (may be empty).
+
+    Returns
+    -------
+    bytes
+        The edited document.
+    """
+    bytes_head, bytes_rest = PATH_401_BLOCKS.read_bytes().split(b"<opcoesderiv>", 1)
+    bytes_block, bytes_tail = bytes_rest.split(b"</opcoesderiv>", 1)
+    bytes_block = bytes_block.replace(
+        b"<quantidade>5.000000000</quantidade>",
+        f"<quantidade>{str_quantidade}</quantidade><precoexercicio>12.50</precoexercicio>"
+        f"<classeoperacao>{str_classe}</classeoperacao>".encode(),
+        1,
+    )
+    return bytes_head + b"<opcoesderiv>" + bytes_block + b"</opcoesderiv>" + bytes_tail
+
+
 def test_exposicao_401_future_is_the_reported_notional() -> None:
     """A 4.01 future's exposure is ``vltotalpos``, signed."""
     assert _by_block(PATH_401.read_bytes())["futuros"].exposicao == Decimal("-2750000.00")
@@ -540,49 +590,116 @@ def test_exposicao_401_future_sign_ignores_the_decimal_context(
         assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
 
 
-def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once() -> None:
-    """An unrecognised side keeps ``vltotalpos`` as written and warns once, naming the value."""
-    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<", 1)
-    cls_future, list_messages = _read_with_warnings(bytes_xml, str_block="futuros")
+@pytest.mark.parametrize("str_total", ["2750000.00", "-2750000.00"])
+def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once(
+    *, str_total: str
+) -> None:
+    """An unrecognised side keeps ``vltotalpos`` as written (neither short nor long), once.
+
+    Parameters
+    ----------
+    str_total : str
+        ``vltotalpos`` as written; both signs, so a short and a long both differ from one.
+    """
+    cls_future, list_messages = _read_with_warnings(
+        _future_xml(str_total=str_total, str_classe="X"), str_block="futuros"
+    )
     assert (cls_future.exposicao, ["'X'" in str_message for str_message in list_messages]) == (
-        Decimal("-2750000.00"),
+        Decimal(str_total),
         [True],
     )
+
+
+def test_exposicao_401_unrecognised_lado_warning_names_the_position() -> None:
+    """The message carries the block and the asset, so a batch read can be traced."""
+    _, list_messages = _read_with_warnings(
+        _future_xml(str_total="2750000.00", str_classe="X"), str_block="futuros"
+    )
+    assert [str_message.startswith("futuros DOL") for str_message in list_messages] == [True]
 
 
 def test_exposicao_401_unrecognised_lado_warning_points_at_the_exposure_call() -> None:
     """The warning names the line that called the check, not the type checker's wrapper."""
-    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<", 1)
     with warnings.catch_warnings(record=True) as list_record:
         warnings.simplefilter("always")
-        _by_block(bytes_xml)
+        _by_block(_future_xml(str_total="2750000.00", str_classe="X"))
     assert [
         linecache.getline(cls_warning.filename, cls_warning.lineno).strip()
         for cls_warning in list_record
+        if "classeoperacao" in str(cls_warning.message)
     ] == ["_warn_side_missing(dict_campos, cls_position=cls_position)"]
 
 
-def test_exposicao_401_future_with_empty_lado_does_not_warn() -> None:
-    """A future with no side reads as written without a warning."""
-    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao><", 1)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert _by_block(bytes_xml)["futuros"].exposicao == Decimal("-2750000.00")
+@pytest.mark.parametrize("str_total", ["2750000.00", "-2750000.00"])
+def test_exposicao_401_future_with_empty_lado_keeps_value_without_warning(
+    *, str_total: str
+) -> None:
+    """A future with no side reads as written, with no warning.
 
-
-def test_exposicao_401_option_with_unrecognised_lado_keeps_value_and_warns_once() -> None:
-    """An option with an unrecognised side keeps its notional as written and warns once."""
-    bytes_xml = PATH_401_BLOCKS.read_bytes().replace(
-        b"<quantidade>5.000000000</quantidade>",
-        b"<quantidade>5.000000000</quantidade><precoexercicio>12.50</precoexercicio>"
-        b"<classeoperacao>X</classeoperacao>",
-        1,
+    Parameters
+    ----------
+    str_total : str
+        ``vltotalpos`` as written.
+    """
+    cls_future, list_messages = _read_with_warnings(
+        _future_xml(str_total=str_total, str_classe=""), str_block="futuros"
     )
-    cls_option, list_messages = _read_with_warnings(bytes_xml, str_block="opcoesderiv")
+    assert (cls_future.exposicao, list_messages) == (Decimal(str_total), [])
+
+
+@pytest.mark.parametrize(
+    ("str_classe", "int_warnings"),
+    [("D", 0), ("T", 1)],
+)
+def test_exposicao_401_loan_leg_codes_warn_only_when_no_side_resolves(
+    *, str_classe: str, int_warnings: int
+) -> None:
+    """``D`` resolves to a held side and stays silent; an undecidable ``T`` warns.
+
+    Parameters
+    ----------
+    str_classe : str
+        ``classeoperacao`` of the future.
+    int_warnings : int
+        Expected number of warnings. The fixture's quantity is positive and its adjustment
+        negative, so a borrower's side cannot be told.
+    """
+    _, list_messages = _read_with_warnings(
+        _future_xml(str_total="2750000.00", str_classe=str_classe), str_block="futuros"
+    )
+    assert len(list_messages) == int_warnings
+
+
+@pytest.mark.parametrize(
+    ("str_quantidade", "str_expected"), [("5.000000000", "62.50"), ("-5.000000000", "-62.50")]
+)
+def test_exposicao_401_option_with_unrecognised_lado_keeps_value_and_warns_once(
+    *, str_quantidade: str, str_expected: str
+) -> None:
+    """An option with an unrecognised side keeps quantity times strike as written, once.
+
+    Parameters
+    ----------
+    str_quantidade : str
+        Option quantity; both signs, so a short differs from the written value either way.
+    str_expected : str
+        Expected ``exposicao``.
+    """
+    cls_option, list_messages = _read_with_warnings(
+        _option_xml(str_quantidade=str_quantidade, str_classe="X"), str_block="opcoesderiv"
+    )
     assert (cls_option.exposicao, ["'X'" in str_message for str_message in list_messages]) == (
-        Decimal("62.50"),
+        Decimal(str_expected),
         [True],
     )
+
+
+def test_exposicao_401_option_with_empty_lado_does_not_warn() -> None:
+    """An option with no side reads as written, with no warning."""
+    _, list_messages = _read_with_warnings(
+        _option_xml(str_quantidade="5.000000000", str_classe=""), str_block="opcoesderiv"
+    )
+    assert list_messages == []
 
 
 def test_exposicao_401_future_without_notional_does_not_warn_on_unrecognised_lado() -> None:
