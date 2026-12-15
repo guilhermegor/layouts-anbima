@@ -56,3 +56,5 @@ docs/dotfiles-dev-lessons.md
 
 data/app.db
 .hypothesis/
+
+contract_drift_report.md

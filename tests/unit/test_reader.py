@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from io import BytesIO
 from pathlib import Path
 
@@ -458,6 +458,60 @@ def test_exposicao_401_future_is_the_reported_notional() -> None:
     assert _by_block(PATH_401.read_bytes())["futuros"].exposicao == Decimal("-2750000.00")
 
 
+@pytest.mark.parametrize(
+    ("str_total", "str_lado", "str_expected"),
+    [
+        ("2750000.00", "V", "-2750000.00"),
+        ("2750000.00", "C", "2750000.00"),
+        ("-2750000.00", "V", "-2750000.00"),
+        ("-2750000.00", "C", "2750000.00"),
+    ],
+)
+def test_exposicao_401_future_is_signed_by_lado(
+    *, str_total: str, str_lado: str, str_expected: str
+) -> None:
+    """The sign comes from ``classeoperacao``, whatever sign ``vltotalpos`` was written with.
+
+    Parameters
+    ----------
+    str_total : str
+        ``vltotalpos`` as written.
+    str_lado : str
+        ``classeoperacao`` of the future.
+    str_expected : str
+        Expected ``exposicao``.
+    """
+    bytes_xml = (
+        PATH_401.read_bytes()
+        .replace(b"<vltotalpos>-2750000.00<", f"<vltotalpos>{str_total}<".encode())
+        .replace(b"<classeoperacao>V<", f"<classeoperacao>{str_lado}<".encode())
+    )
+    assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
+
+
+@pytest.mark.parametrize(("str_lado", "str_expected"), [("V", "-2750000.01"), ("C", "2750000.01")])
+def test_exposicao_401_future_sign_ignores_the_decimal_context(
+    *, str_lado: str, str_expected: str
+) -> None:
+    """The signed notional keeps every digit under a narrow caller context.
+
+    Parameters
+    ----------
+    str_lado : str
+        ``classeoperacao`` of the future.
+    str_expected : str
+        Expected ``exposicao``, which needs 9 digits.
+    """
+    bytes_xml = (
+        PATH_401.read_bytes()
+        .replace(b"<vltotalpos>-2750000.00<", b"<vltotalpos>2750000.01<")
+        .replace(b"<classeoperacao>V<", f"<classeoperacao>{str_lado}<".encode())
+    )
+    with localcontext() as ctx_decimal:
+        ctx_decimal.prec = 6
+        assert _by_block(bytes_xml)["futuros"].exposicao == Decimal(str_expected)
+
+
 def test_exposicao_401_future_without_notional_is_none() -> None:
     """No ``vltotalpos`` means no exposure, never a guess."""
     bytes_xml = PATH_401.read_bytes().replace(b"vltotalpos", b"vlxxxxxxxx")
@@ -489,6 +543,11 @@ def test_exposicao_401_other_classes_equal_valor(path_file: Path) -> None:
         Fixture to read, 4.01 or 5.0.
     """
     list_others = [
-        p for p in read_portfolios(path_file)[0].posicoes if p.tipo not in {"FUTU", "OPTN"}
+        cls_position
+        for cls_position in read_portfolios(path_file)[0].posicoes
+        if cls_position.tipo not in {"FUTU", "OPTN"}
     ]
-    assert [p.exposicao for p in list_others] == [p.valor for p in list_others]
+    list_valor = [cls_position.valor for cls_position in list_others]
+    bool_has_valor = any(decimal_valor is not None for decimal_valor in list_valor)
+    list_exposicao = [cls_position.exposicao for cls_position in list_others]
+    assert (bool_has_valor, list_exposicao) == (True, list_valor)
