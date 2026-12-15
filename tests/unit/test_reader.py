@@ -803,11 +803,9 @@ def test_side_50_unrecognised_shrtlngind_warns_once_naming_the_code() -> None:
 
 
 def test_side_50_absent_shrtlngind_does_not_warn() -> None:
-    """A position with no ``ShrtLngInd`` reads as before, with warnings as errors."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        cls_future, _ = _read_50_side(None)
-    assert cls_future.lado is None
+    """A position with no ``ShrtLngInd`` reads as ``lado=None`` and emits no warning."""
+    cls_future, list_messages = _read_50_side(None)
+    assert (cls_future.lado, list_messages) == (None, [])
 
 
 def test_side_50_recognised_shrtlngind_does_not_warn() -> None:
