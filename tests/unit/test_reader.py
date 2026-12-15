@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal, localcontext
 from io import BytesIO
+import linecache
 from pathlib import Path
 import warnings
 
@@ -541,7 +542,7 @@ def test_exposicao_401_future_sign_ignores_the_decimal_context(
 
 def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once() -> None:
     """An unrecognised side keeps ``vltotalpos`` as written and warns once, naming the value."""
-    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<")
+    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<", 1)
     cls_future, list_messages = _read_with_warnings(bytes_xml, str_block="futuros")
     assert (cls_future.exposicao, ["'X'" in str_message for str_message in list_messages]) == (
         Decimal("-2750000.00"),
@@ -549,32 +550,50 @@ def test_exposicao_401_future_with_unrecognised_lado_keeps_value_and_warns_once(
     )
 
 
-def test_exposicao_401_unrecognised_lado_warning_points_at_library_code() -> None:
-    """The warning names the reader's source file, not the runtime type checker's wrapper."""
-    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<")
+def test_exposicao_401_unrecognised_lado_warning_points_at_the_exposure_call() -> None:
+    """The warning names the line that called the check, not the type checker's wrapper."""
+    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao>X<", 1)
     with warnings.catch_warnings(record=True) as list_record:
         warnings.simplefilter("always")
         _by_block(bytes_xml)
-    assert [Path(cls_warning.filename).name for cls_warning in list_record] == ["anbima_401.py"]
+    assert [
+        linecache.getline(cls_warning.filename, cls_warning.lineno).strip()
+        for cls_warning in list_record
+    ] == ["_warn_side_missing(dict_campos, cls_position=cls_position)"]
 
 
 def test_exposicao_401_future_with_empty_lado_does_not_warn() -> None:
     """A future with no side reads as written without a warning."""
-    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao><")
+    bytes_xml = PATH_401.read_bytes().replace(b"<classeoperacao>V<", b"<classeoperacao><", 1)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert _by_block(bytes_xml)["futuros"].exposicao == Decimal("-2750000.00")
 
 
-def test_exposicao_401_option_with_unrecognised_lado_warns_once() -> None:
-    """An option with an unrecognised side warns once, naming the value."""
+def test_exposicao_401_option_with_unrecognised_lado_keeps_value_and_warns_once() -> None:
+    """An option with an unrecognised side keeps its notional as written and warns once."""
     bytes_xml = PATH_401_BLOCKS.read_bytes().replace(
         b"<quantidade>5.000000000</quantidade>",
-        b"<quantidade>5.000000000</quantidade><classeoperacao>X</classeoperacao>",
+        b"<quantidade>5.000000000</quantidade><precoexercicio>12.50</precoexercicio>"
+        b"<classeoperacao>X</classeoperacao>",
         1,
     )
-    _, list_messages = _read_with_warnings(bytes_xml, str_block="opcoesderiv")
-    assert ["'X'" in str_message for str_message in list_messages] == [True]
+    cls_option, list_messages = _read_with_warnings(bytes_xml, str_block="opcoesderiv")
+    assert (cls_option.exposicao, ["'X'" in str_message for str_message in list_messages]) == (
+        Decimal("62.50"),
+        [True],
+    )
+
+
+def test_exposicao_401_future_without_notional_does_not_warn_on_unrecognised_lado() -> None:
+    """A future with no ``vltotalpos`` has no notional to mislead, so it stays silent."""
+    bytes_xml = (
+        PATH_401.read_bytes()
+        .replace(b"<classeoperacao>V<", b"<classeoperacao>X<", 1)
+        .replace(b"vltotalpos", b"vlxxxxxxxx")
+    )
+    _, list_messages = _read_with_warnings(bytes_xml, str_block="futuros")
+    assert list_messages == []
 
 
 def test_notional_ignores_the_callers_decimal_context() -> None:
