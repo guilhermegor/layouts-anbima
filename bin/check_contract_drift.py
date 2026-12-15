@@ -413,8 +413,11 @@ def truncate_report(str_report: str) -> str:
         return str_report
     int_limit = _MAX_REPORT_CHARS - _NOTICE_RESERVE
     int_cut = str_report.rfind("\n\n### ", 0, int_limit)
+    str_split = ""
     if int_cut <= 0:
         int_cut = int_limit
+        list_heads = re.findall(r"^### (.+)$", str_report[:int_cut], flags=re.MULTILINE)
+        str_split = f" Truncated: {list_heads[-1]}." if list_heads else ""
     str_kept = str_report[:int_cut]
     if str_kept.count("````") % 2:
         str_kept += "\n````"
@@ -423,7 +426,8 @@ def truncate_report(str_report: str) -> str:
     if len(list_omitted) > _MAX_NAMED_OMISSIONS:
         str_named += f" and {len(list_omitted) - _MAX_NAMED_OMISSIONS} more"
     str_omitted = f" Omitted: {str_named}." if str_named else ""
-    return f"{str_kept}\n\n_... report truncated to fit GitHub's issue body limit.{str_omitted}_"
+    str_notice = "report truncated to fit GitHub's issue body limit."
+    return f"{str_kept}\n\n_... {str_notice}{str_split}{str_omitted}_"
 
 
 def main(

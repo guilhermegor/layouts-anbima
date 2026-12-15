@@ -348,6 +348,12 @@ def test_truncate_report_cuts_at_a_section_boundary_and_names_the_omitted_files(
     assert tuple_checks == (True, 0, True, True, True)
 
 
+def test_truncate_report_names_the_section_a_hard_cut_splits() -> None:
+    """A section cut mid-diff is named, so no contract looks complete when it is not."""
+    str_out = drift.truncate_report(_section("big.xsd", int_lines=5_000))
+    assert "Truncated: `big.xsd`" in str_out
+
+
 def test_truncate_report_caps_the_named_omissions_and_counts_the_rest() -> None:
     """Past ten omitted sections the notice names ten and counts the remainder."""
     list_sections = [_section(f"f{n}.xsd", int_lines=25) for n in range(100)]
