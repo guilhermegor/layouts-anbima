@@ -414,15 +414,15 @@ def test_hypothesis_profile_is_selected_from_the_environment(
     tup_expected: tuple[str, bool, int],
 ) -> None:
     """Load the profile named by HYPOTHESIS_PROFILE, defaulting to ci."""
+    str_previous = settings.get_current_profile_name()
     spec = importlib.util.spec_from_file_location(
         "_conftest_probe", Path(__file__).parents[1] / "conftest.py"
     )
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    str_previous = settings.get_current_profile_name()
     monkeypatch.delenv("HYPOTHESIS_PROFILE", raising=False)
     list(map(partial(monkeypatch.setenv, "HYPOTHESIS_PROFILE"), dict_env.values()))
     try:
+        spec.loader.exec_module(module)
         str_loaded = module.load_hypothesis_profile()
         tup_seen = (str_loaded, settings().derandomize, settings().max_examples)
     finally:
