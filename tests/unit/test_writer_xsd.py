@@ -119,3 +119,48 @@ def test_write_50_of_an_official_example_validates_against_the_schema(path_offic
     """
     (cls_portfolio,) = read_portfolios(path_official)
     assert _errors(write_50(cls_portfolio)) == []
+
+
+def test_write_50_of_13_decimal_prices_validates_against_the_schema() -> None:
+    """A unit price and a quota value of 13 decimals, the widest the schema allows, are valid."""
+    (cls_fund,) = read_portfolios(PATH_DATA / "posicao_50_fundo.xml")
+    decimal_wide = Decimal("1.1234567890123")
+    cls_wide = replace(
+        cls_fund,
+        valor_cota=decimal_wide,
+        posicoes=tuple(
+            replace(cls_position, preco_unitario=decimal_wide)
+            for cls_position in cls_fund.posicoes
+        ),
+    )
+    assert _errors(write_50(cls_wide)) == []
+
+
+@pytest.mark.parametrize(
+    "decimal_wide",
+    [
+        Decimal("12345.1234567890123"),
+        Decimal("130000.12345678901234"),
+        Decimal("9999999999999.99999999999999"),
+    ],
+)
+def test_write_50_of_prices_at_and_over_18_total_digits_validates_against_the_schema(
+    *, decimal_wide: Decimal
+) -> None:
+    """A price at 18 digits, or over it and cut to fit, is valid; index-point futures included.
+
+    Parameters
+    ----------
+    decimal_wide : decimal.Decimal
+        Price and quota value written.
+    """
+    (cls_fund,) = read_portfolios(PATH_DATA / "posicao_50_fundo.xml")
+    cls_wide = replace(
+        cls_fund,
+        valor_cota=decimal_wide,
+        posicoes=tuple(
+            replace(cls_position, preco_unitario=decimal_wide)
+            for cls_position in cls_fund.posicoes
+        ),
+    )
+    assert _errors(write_50(cls_wide)) == []

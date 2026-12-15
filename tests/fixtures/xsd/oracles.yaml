@@ -1,0 +1,31 @@
+oracles:
+  - file: 401/sPosicao_401.xsd
+    url: https://www.anbima.com.br/data/files/A4/05/3F/17/27E38510738DD08568A80AC2/sPosicao_401_1_.zip
+    member: sPosicao_401.xsd
+    page: https://www.anbima.com.br/main.jsp?lumPageId=4028B8816B51333C016B52601A4D2197&lumA=1&lumII=4028B8816B51333C016B526069E921CB&locale=es_ES
+    pinned: 2026-12-14
+  - file: 50/head.001.001.01.xsd
+    url: https://www.anbima.com.br/data/files/89/35/B9/12/77E38510738DD08568A80AC2/head.001.001.01_1_.zip
+    member: head.001.001.01.xsd
+    page: https://www.anbima.com.br/main.jsp?lumPageId=4028B8816B51333C016B52601A4D2197&lumA=1&lumII=4028B8816B51333C016B526069E921CB&locale=es_ES
+    pinned: 2026-12-14
+  - file: 50/SchemaBalanceForSubAccountBrazil.xsd
+    url: https://rtm.net.br/docs-galgo/SG_Validador_de_Posicao_de_Ativos.zip
+    member: libs/GalgoWSGenerated-*.jar!xsds_unificados/SchemaBalanceForSubAccountBrazil.xsd
+    page: https://www.anbima.com.br/main.jsp?lumPageId=4028B8816B51333C016B52601A4D2197&lumA=1&lumII=4028B8816B51333C016B526069E921CB&locale=es_ES
+    pinned: 2026-12-14
+  - file: 50/SchemaCommon.xsd
+    url: https://rtm.net.br/docs-galgo/SG_Validador_de_Posicao_de_Ativos.zip
+    member: libs/GalgoWSGenerated-*.jar!xsds_unificados/SchemaCommon.xsd
+    page: https://www.anbima.com.br/main.jsp?lumPageId=4028B8816B51333C016B52601A4D2197&lumA=1&lumII=4028B8816B51333C016B526069E921CB&locale=es_ES
+    pinned: 2026-12-14
+  - file: 50/SchemaPosicaoAtivos_v2.xsd
+    url: https://rtm.net.br/docs-galgo/SG_Validador_de_Posicao_de_Ativos.zip
+    member: libs/GalgoWSGenerated-*.jar!xsds_unificados/SchemaPosicaoAtivos_v2.xsd
+    page: https://www.anbima.com.br/main.jsp?lumPageId=4028B8816B51333C016B52601A4D2197&lumA=1&lumII=4028B8816B51333C016B526069E921CB&locale=es_ES
+    pinned: 2026-12-14
+  - file: 50/semt.003.001.04_BR.xsd
+    url: https://rtm.net.br/docs-galgo/SG_Validador_de_Posicao_de_Ativos.zip
+    member: libs/GalgoWSGenerated-*.jar!xsds_unificados/semt.003.001.04_BR.xsd
+    page: https://www.anbima.com.br/main.jsp?lumPageId=4028B8816B51333C016B52601A4D2197&lumA=1&lumII=4028B8816B51333C016B526069E921CB&locale=es_ES
+    pinned: 2026-12-14
