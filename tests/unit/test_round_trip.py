@@ -13,9 +13,8 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
-from functools import cache
+from functools import cache, partial
 import importlib.util
-import os
 from pathlib import Path
 
 from hypothesis import given, settings, strategies as st
@@ -420,12 +419,12 @@ def test_hypothesis_profile_is_selected_from_the_environment(
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    previous = settings.default
-    monkeypatch.setattr(os, "environ", dict_env)
+    str_previous = settings.get_current_profile_name()
+    monkeypatch.delenv("HYPOTHESIS_PROFILE", raising=False)
+    list(map(partial(monkeypatch.setenv, "HYPOTHESIS_PROFILE"), dict_env.values()))
     try:
         str_loaded = module.load_hypothesis_profile()
         tup_seen = (str_loaded, settings().derandomize, settings().max_examples)
     finally:
-        settings.register_profile("_restore", previous)
-        settings.load_profile("_restore")
+        settings.load_profile(str_previous)
     assert tup_seen == tup_expected
