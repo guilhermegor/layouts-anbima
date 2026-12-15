@@ -21,9 +21,11 @@ resolves *and* connects, so the hostname path is still caught there.
 from __future__ import annotations
 
 from functools import partial
+import os
 import socket
 from typing import NoReturn
 
+from hypothesis import settings
 import pytest
 
 
@@ -143,3 +145,23 @@ def isolate_git_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     list(map(partial(monkeypatch.delenv, raising=False), LIST_GIT_REPOSITORY_POINTERS))
     monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+
+
+settings.register_profile("ci", max_examples=200, deadline=None, derandomize=False)
+settings.register_profile("precommit", max_examples=20, deadline=None, derandomize=True)
+
+
+def load_hypothesis_profile() -> str:
+    """Load the Hypothesis profile named by ``HYPOTHESIS_PROFILE`` (default ``ci``).
+
+    Returns
+    -------
+    str
+        The name of the profile that was loaded.
+    """
+    str_name = os.environ.get("HYPOTHESIS_PROFILE", "ci")
+    settings.load_profile(str_name)
+    return str_name
+
+
+load_hypothesis_profile()

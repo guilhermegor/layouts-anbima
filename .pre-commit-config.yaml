@@ -428,7 +428,7 @@ repos:
 
       - id: unit-tests
         name: checking unit tests
-        entry: bash -c "bash bin/poetry_exec.sh run pytest tests/unit/ || [ $? -eq 5 ]"
+        entry: bash -c "HYPOTHESIS_PROFILE=precommit bash bin/poetry_exec.sh run pytest tests/unit/ || [ $? -eq 5 ]"
         language: system
         types:
           - file

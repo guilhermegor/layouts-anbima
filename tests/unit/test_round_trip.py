@@ -13,7 +13,8 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, localcontext
-from functools import cache
+from functools import cache, partial
+import importlib.util
 from pathlib import Path
 
 from hypothesis import given, settings, strategies as st
@@ -291,7 +292,6 @@ def _padded_priced(cls_portfolio: Portfolio) -> Portfolio:
 _PRICED_PORTFOLIOS_50 = _PORTFOLIOS_50.map(_padded_priced)
 
 
-@settings(max_examples=200, deadline=None)
 @given(cls_portfolio=_PORTFOLIOS_401)
 def test_round_trip_401_generated_portfolio_preserves_normalized_fields(
     cls_portfolio: Portfolio,
@@ -307,7 +307,7 @@ def test_round_trip_401_generated_portfolio_preserves_normalized_fields(
     assert _without_campos(cls_read) == cls_portfolio
 
 
-@settings(max_examples=100, deadline=None)
+@settings(max_examples=min(100, settings().max_examples))
 @given(cls_portfolio=_PORTFOLIOS_401)
 def test_write_401_read_back_portfolio_rewrites_the_same_bytes(
     cls_portfolio: Portfolio,
@@ -324,7 +324,6 @@ def test_write_401_read_back_portfolio_rewrites_the_same_bytes(
     assert write_401(cls_read) == bytes_first
 
 
-@settings(max_examples=200, deadline=None)
 @given(cls_portfolio=_PORTFOLIOS_50)
 def test_round_trip_50_generated_portfolio_preserves_normalized_fields(
     cls_portfolio: Portfolio,
@@ -389,7 +388,7 @@ def test_write_50_meets_the_xsd_for_a_person_owned_portfolio() -> None:
     assert not [str_msg for str_msg in _xsd_errors(write_50(cls_portfolio)) if "'CPF'" in str_msg]
 
 
-@settings(max_examples=100, deadline=None)
+@settings(max_examples=min(100, settings().max_examples))
 @given(cls_portfolio=_PRICED_PORTFOLIOS_50)
 def test_write_50_priced_portfolio_validates_against_the_published_xsd(
     cls_portfolio: Portfolio,
@@ -402,3 +401,30 @@ def test_write_50_priced_portfolio_validates_against_the_published_xsd(
         A generated 5.0 portfolio with the schema-mandated position fields.
     """
     assert _xsd_errors(write_50(cls_portfolio)) == []
+
+
+@pytest.mark.parametrize(
+    ("dict_env", "tup_expected"),
+    [({"HYPOTHESIS_PROFILE": "precommit"}, ("precommit", True, 20)), ({}, ("ci", False, 200))],
+)
+def test_hypothesis_profile_is_selected_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    dict_env: dict[str, str],
+    tup_expected: tuple[str, bool, int],
+) -> None:
+    """Load the profile named by HYPOTHESIS_PROFILE, defaulting to ci."""
+    str_previous = settings.get_current_profile_name()
+    spec = importlib.util.spec_from_file_location(
+        "_conftest_probe", Path(__file__).parents[1] / "conftest.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.delenv("HYPOTHESIS_PROFILE", raising=False)
+    list(map(partial(monkeypatch.setenv, "HYPOTHESIS_PROFILE"), dict_env.values()))
+    try:
+        spec.loader.exec_module(module)
+        str_loaded = module.load_hypothesis_profile()
+        tup_seen = (str_loaded, settings().derandomize, settings().max_examples)
+    finally:
+        settings.load_profile(str_previous)
+    assert tup_seen == tup_expected
