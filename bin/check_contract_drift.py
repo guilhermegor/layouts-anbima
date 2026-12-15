@@ -23,6 +23,7 @@ import difflib
 import fnmatch
 import io
 import pathlib
+import re
 import sys
 import urllib.request
 import zipfile
@@ -36,7 +37,8 @@ _MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 _MAX_MEMBER_BYTES = 10 * 1024 * 1024
 _MAX_DIFF_LINES = 40
 _MAX_REPORT_CHARS = 60_000
-_TRUNCATION_NOTICE = "\n\n_... report truncated to fit GitHub's issue body limit._"
+_NOTICE_RESERVE = 2_000
+_MAX_NAMED_OMISSIONS = 10
 
 Downloader = Callable[[str], bytes]
 
@@ -390,9 +392,11 @@ def build_report(
 
 
 def truncate_report(str_report: str) -> str:
-    """Cut a report to ``_MAX_REPORT_CHARS``, ending with a visible truncation notice.
+    """Cut a report to ``_MAX_REPORT_CHARS`` at a section boundary, naming what was dropped.
 
-    GitHub rejects an issue or comment body over 65,536 characters, so the cap sits below it.
+    GitHub rejects an issue or comment body over 65,536 characters (not bytes), so the cap
+    sits below it. Cutting between ``### `` sections keeps every diff fence closed; a single
+    section too big on its own is hard-cut and its fence closed by hand.
 
     Parameters
     ----------
@@ -402,12 +406,24 @@ def truncate_report(str_report: str) -> str:
     Returns
     -------
     str
-        The report unchanged when it fits, else a prefix plus the notice, within the cap.
+        The report unchanged when it fits, else a prefix plus a notice naming the omitted
+        sections, within the cap.
     """
     if len(str_report) <= _MAX_REPORT_CHARS:
         return str_report
-    int_keep = _MAX_REPORT_CHARS - len(_TRUNCATION_NOTICE)
-    return str_report[:int_keep] + _TRUNCATION_NOTICE
+    int_limit = _MAX_REPORT_CHARS - _NOTICE_RESERVE
+    int_cut = str_report.rfind("\n\n### ", 0, int_limit)
+    if int_cut <= 0:
+        int_cut = int_limit
+    str_kept = str_report[:int_cut]
+    if str_kept.count("````") % 2:
+        str_kept += "\n````"
+    list_omitted = re.findall(r"^### (.+)$", str_report[int_cut:], flags=re.MULTILINE)
+    str_named = ", ".join(list_omitted[:_MAX_NAMED_OMISSIONS])
+    if len(list_omitted) > _MAX_NAMED_OMISSIONS:
+        str_named += f" and {len(list_omitted) - _MAX_NAMED_OMISSIONS} more"
+    str_omitted = f" Omitted: {str_named}." if str_named else ""
+    return f"{str_kept}\n\n_... report truncated to fit GitHub's issue body limit.{str_omitted}_"
 
 
 def main(
