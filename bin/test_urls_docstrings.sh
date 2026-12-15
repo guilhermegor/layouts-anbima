@@ -66,6 +66,7 @@ LIST_URL_ALLOWLIST=(
 	"geeksforgeeks.org"
 	"towardsdatascience.com"
 	"udemy.com"
+	"www.w3.org"
 )
 
 url_is_allowlisted() {
