@@ -35,6 +35,8 @@ _TIMEOUT_SECONDS = 120
 _MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 _MAX_MEMBER_BYTES = 10 * 1024 * 1024
 _MAX_DIFF_LINES = 40
+_MAX_REPORT_CHARS = 60_000
+_TRUNCATION_NOTICE = "\n\n_... report truncated to fit GitHub's issue body limit._"
 
 Downloader = Callable[[str], bytes]
 
@@ -387,6 +389,27 @@ def build_report(
     return "\n\n".join(list_sections), list_notes, list_skipped
 
 
+def truncate_report(str_report: str) -> str:
+    """Cut a report to ``_MAX_REPORT_CHARS``, ending with a visible truncation notice.
+
+    GitHub rejects an issue or comment body over 65,536 characters, so the cap sits below it.
+
+    Parameters
+    ----------
+    str_report : str
+        The full Markdown report.
+
+    Returns
+    -------
+    str
+        The report unchanged when it fits, else a prefix plus the notice, within the cap.
+    """
+    if len(str_report) <= _MAX_REPORT_CHARS:
+        return str_report
+    int_keep = _MAX_REPORT_CHARS - len(_TRUNCATION_NOTICE)
+    return str_report[:int_keep] + _TRUNCATION_NOTICE
+
+
 def main(
     *,
     fn_download: Downloader = download,
@@ -421,7 +444,7 @@ def main(
     except Exception as cls_err:  # noqa: BLE001
         str_report = f"### The drift check itself crashed\n\n`{type(cls_err).__name__}: {cls_err}`"
         list_notes, list_skipped = [], []
-    str_report = str_report.encode("utf-8", "replace").decode("utf-8")
+    str_report = truncate_report(str_report.encode("utf-8", "replace").decode("utf-8"))
     path_report.write_text(str_report, encoding="utf-8")
     for str_note in list_notes:
         print(f"note: {str_note}")

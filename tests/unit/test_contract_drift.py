@@ -313,3 +313,34 @@ def test_set_pinned_date_refuses_a_missing_pinned_line() -> None:
         pin.set_pinned_date(
             "oracles:\n  - file: a.xsd\n    url: u\n", str_file="a.xsd", str_date="x"
         )
+
+
+def test_main_truncates_an_oversized_report_with_a_visible_notice(
+    tmp_path: Path, *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A report past GitHub's body cap is cut to the limit and ends with the notice."""
+    str_huge = "x" * (drift._MAX_REPORT_CHARS * 2)
+    monkeypatch.setattr(drift, "build_report", lambda *args, **kwargs: (str_huge, [], []))
+    path_registry = tmp_path / "oracles.yaml"
+    path_report = tmp_path / "report.md"
+    path_registry.write_text(f"oracles:\n  - file: a.xsd\n    url: {_URL}\n", encoding="utf-8")
+    drift.main(fn_download=_fail, path_registry=path_registry, path_report=path_report)
+    str_written = path_report.read_text(encoding="utf-8")
+    tuple_checks = (
+        len(str_written) <= drift._MAX_REPORT_CHARS,
+        str_written.endswith(drift._TRUNCATION_NOTICE),
+    )
+    assert tuple_checks == (True, True)
+
+
+def test_main_leaves_a_report_under_the_limit_unchanged(
+    tmp_path: Path, *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A report under the cap is written byte for byte."""
+    str_small = "### `a.xsd`\n\n+<b/>"
+    monkeypatch.setattr(drift, "build_report", lambda *args, **kwargs: (str_small, [], []))
+    path_registry = tmp_path / "oracles.yaml"
+    path_report = tmp_path / "report.md"
+    path_registry.write_text(f"oracles:\n  - file: a.xsd\n    url: {_URL}\n", encoding="utf-8")
+    drift.main(fn_download=_fail, path_registry=path_registry, path_report=path_report)
+    assert path_report.read_text(encoding="utf-8") == str_small
