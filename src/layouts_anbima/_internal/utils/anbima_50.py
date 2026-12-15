@@ -444,6 +444,31 @@ def _first_text(element_parent: Element | None, *, tuple_paths: tuple[str, ...])
 
 
 @type_checker
+def _other_id_pairs(element_instrument: Element | None) -> list[tuple[str, str]]:
+    """List the ``(type, id)`` of every typed ``OthrId``, in document order.
+
+    Parameters
+    ----------
+    element_instrument : xml.etree.ElementTree.Element or None
+        A ``FinInstrmId`` element; ``None`` gives no ids.
+
+    Returns
+    -------
+    list of tuple of (str, str)
+        Every ``OthrId`` that has both a type (``Tp/Prtry`` or ``Tp/Cd``) and an ``Id``.
+    """
+    list_elements = [] if element_instrument is None else element_instrument.findall("./{*}OthrId")
+    list_pairs = [
+        (
+            _first_text(element_other, tuple_paths=("Tp/Prtry", "Tp/Cd")),
+            _text(element_other, str_path="Id"),
+        )
+        for element_other in list_elements
+    ]
+    return [(str_tipo, str_id) for str_tipo, str_id in list_pairs if str_tipo and str_id]
+
+
+@type_checker
 def _other_ids(element_instrument: Element | None) -> dict[str, str]:
     """Map each ``OthrId`` type (``Tp/Prtry`` or ``Tp/Cd``) to its ``Id``; the first one wins.
 
@@ -457,17 +482,7 @@ def _other_ids(element_instrument: Element | None) -> dict[str, str]:
     dict[str, str]
         Identifier by type.
     """
-    list_elements = [] if element_instrument is None else element_instrument.findall("./{*}OthrId")
-    list_pairs = [
-        (
-            _first_text(element_other, tuple_paths=("Tp/Prtry", "Tp/Cd")),
-            _text(element_other, str_path="Id"),
-        )
-        for element_other in list_elements
-    ]
-    return dict(
-        reversed([(str_tipo, str_id) for str_tipo, str_id in list_pairs if str_tipo and str_id])
-    )
+    return dict(reversed(_other_id_pairs(element_instrument)))
 
 
 @type_checker
@@ -1004,7 +1019,7 @@ def _currencies(element_balance: Element) -> dict[str, str]:
 def _leaf_fields(element_balance: Element) -> dict[str, str]:
     """Flatten every leaf under a position into ``A/B/C`` paths.
 
-    ``OthrId`` entries are keyed ``OthrId:<type>``; a path seen again gets ``#2``, ``#3``...
+    ``OthrId`` entries are keyed ``OthrId:<type>``; a key seen again gets ``#2``, ``#3``...
 
     Parameters
     ----------
@@ -1016,10 +1031,30 @@ def _leaf_fields(element_balance: Element) -> dict[str, str]:
     dict[str, str]
         Raw field text by path.
     """
-    dict_ids = _other_ids(_find(element_balance, str_path="FinInstrmId"))
-    dict_fields = {f"OthrId:{str_tipo}": str_id for str_tipo, str_id in dict_ids.items()}
+    list_other = [
+        (f"OthrId:{str_tipo}", str_id)
+        for str_tipo, str_id in _other_id_pairs(_find(element_balance, str_path="FinInstrmId"))
+    ]
+    return _number_repeats(list_other) | _number_repeats(_leaves(element_balance, str_prefix=""))
+
+
+@type_checker
+def _number_repeats(list_pairs: list[tuple[str, str]]) -> dict[str, str]:
+    """Key ``(path, text)`` pairs by path, suffixing a repeated path ``#2``, ``#3``...
+
+    Parameters
+    ----------
+    list_pairs : list of tuple of (str, str)
+        Paths with their text, in document order.
+
+    Returns
+    -------
+    dict[str, str]
+        Text by unique path.
+    """
     cls_seen: Counter[str] = Counter()
-    for str_path, str_text in _leaves(element_balance, str_prefix=""):
+    dict_fields: dict[str, str] = {}
+    for str_path, str_text in list_pairs:
         cls_seen[str_path] += 1
         dict_fields[_numbered(str_path, int_seen=cls_seen[str_path])] = str_text
     return dict_fields

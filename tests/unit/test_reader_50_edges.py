@@ -205,3 +205,60 @@ def test_exposicao_50_other_classes_equal_valor() -> None:
     """A 5.0 quota has ``exposicao == valor``."""
     cls_quota = read_portfolios(PATH_50)[0].posicoes[0]
     assert cls_quota.exposicao == cls_quota.valor == Decimal("201.00")
+
+
+def test_read_50_second_balforacct_is_refused() -> None:
+    """A statement with two ``BalForAcct`` sections raises: the model holds one fund per statement.
+
+    Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, section 5 (a class
+    with two subclasses sends three ``BalForAcct``: class, subclass A, subclass B) and
+    section 6 (assets live under ``SubAcctDtls``); ``semt.003.001.04_BR.xsd`` allows
+    ``BalForAcct`` ``maxOccurs="unbounded"``; Galgo's application guide (PA.0072) rejects more
+    than one. The manual allows it, but ``Portfolio`` has no class/subclass
+    structure, so refusing beats silently reading only the first header.
+    """
+    bytes_xml = PATH_50.read_bytes()
+    int_start = bytes_xml.index(b"<doc:BalForAcct>")
+    int_end = bytes_xml.index(b"</doc:BalForAcct>") + len(b"</doc:BalForAcct>")
+    bytes_two = bytes_xml[:int_end] + bytes_xml[int_start:int_end] + bytes_xml[int_end:]
+    with pytest.raises(ValueError, match="more than one BalForAcct"):
+        read_portfolios(bytes_two)
+
+
+def test_read_50_patrimonio_liquido_is_the_statement_total_holdings_value() -> None:
+    """``patrimonio_liquido`` is ``AcctBaseCcyTtlAmts/TtlHldgsValOfStmt``.
+
+    Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, section 26
+    (``AcctBaseCcyTtlAmts`` [1..1]: "Valor do Patrimonio Liquido do Fundo na moeda base da
+    conta", given in modulus, the sign in ``Sgn``) and the overview block H.
+    """
+    assert read_portfolios(PATH_50)[0].patrimonio_liquido == Decimal("1234567.89")
+
+
+def test_read_50_future_valor_is_the_signed_daily_adjustment() -> None:
+    """A future's ``HldgVal`` is its daily adjustment, negative when the fund pays it.
+
+    Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, section 17
+    (Futuro), "Valor de Ajuste Futuro ``AcctBaseCcyAmts``": the daily adjustment to pay or
+    receive; "se o fundo estiver pagando o ajuste, o campo devera ser preenchido com sinal
+    negativo". This is the 4.01 ``vlajuste``.
+    """
+    assert read_portfolios(PATH_50)[0].posicoes[1].valor == Decimal("-1500.00")
+
+
+def test_read_50_repeated_othrid_type_keeps_every_id_in_campos() -> None:
+    """Two ``OthrId`` of one type are both kept in ``campos``; the first stays the code.
+
+    Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, ``OthrId``
+    ("subsecao repetitiva": every identification the instrument needs), and
+    ``semt.003.001.04_BR.xsd`` (``SecurityIdentification14/OthrId`` ``maxOccurs="unbounded"``,
+    no uniqueness constraint on ``Tp``).
+    """
+    bytes_xml = PATH_50.read_bytes().replace(
+        b"<doc:OthrId><doc:Id>DOL</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>",
+        b"<doc:OthrId><doc:Id>DOL</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>"
+        b"<doc:OthrId><doc:Id>WDO</doc:Id><doc:Tp><doc:Prtry>BVMF</doc:Prtry></doc:Tp></doc:OthrId>",
+        1,
+    )
+    dict_campos = read_portfolios(bytes_xml)[0].posicoes[1].campos
+    assert (dict_campos["OthrId:BVMF"], dict_campos["OthrId:BVMF#2"]) == ("DOL", "WDO")
