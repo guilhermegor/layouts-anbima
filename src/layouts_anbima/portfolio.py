@@ -32,8 +32,8 @@ class Portfolio(metaclass=TypeChecker):
         file itself declares. The date is a reference date, not an instant:
         converting to UTC would file ``2026-12-14T22:00:00-03:00`` under the 15th,
         and converting to a fixed zone would assume one the package has no reason
-        to. Consequence: a file that writes its timestamp in UTC (``Z``) after
-        21:00 Brasilia time reads as the next calendar day, because that is the
+        to. Consequence: a file that writes its timestamp in UTC (``Z``) from
+        21:00 Brasilia time onwards reads as the next calendar day, because that is the
         date it wrote.
     patrimonio_liquido : decimal.Decimal or None
         Net asset value.

@@ -134,7 +134,7 @@ Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, 
 horário com deslocamento UTC, o leitor mantém os 10 primeiros caracteres, no deslocamento que o
 próprio arquivo declara. Converter para UTC moveria `2026-12-14T22:00:00-03:00` para o dia 15, e
 converter para um fuso fixo assumiria um fuso que o pacote não tem motivo para supor. Consequência:
-um arquivo que escreve o horário em UTC (`Z`) depois das 21h de Brasília é lido como o dia
+um arquivo que escreve o horário em UTC (`Z`) a partir das 21h de Brasília é lido como o dia
 seguinte, porque essa é a data que ele escreveu.
 
 ### `Position`
