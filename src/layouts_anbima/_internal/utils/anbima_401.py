@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from functools import reduce
 from typing import cast
+import warnings
 from xml.etree.ElementTree import (  # noqa: S405 -- building only; parsing uses defusedxml
     Element,
     SubElement,
@@ -425,6 +426,32 @@ _DICT_FUTURE_SIGNS = {"V": _short_notional, "C": Decimal.copy_abs}
 
 
 @type_checker
+def _warn_side_missing(dict_campos: dict[str, str], *, cls_position: Position) -> None:
+    """Warn when ``classeoperacao`` is filled but gave the position no side.
+
+    ``lado`` is the normalised side that decides the sign (``D`` is ``C``, ``T`` is decided by
+    its signs), so a filled field that left it ``None`` is an unrecognised or undecidable code
+    and the notional keeps its sign as written. An empty field stays silent.
+
+    Parameters
+    ----------
+    dict_campos : dict[str, str]
+        Block fields.
+    cls_position : Position
+        The position read from the block.
+    """
+    str_raw = to_text(dict_campos.get("classeoperacao"))
+    if str_raw is None or cls_position.lado is not None:
+        return
+    warnings.warn(
+        f"{cls_position.bloco} {cls_position.codigo}: classeoperacao {str_raw!r} gives no side; "
+        "the notional keeps its sign as written",
+        UserWarning,
+        stacklevel=3,
+    )
+
+
+@type_checker
 def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> Decimal | None:
     """Return a future's notional: ``vltotalpos`` signed by ``lado``.
 
@@ -440,10 +467,16 @@ def _future_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> 
     decimal.Decimal or None
         ``-abs(vltotalpos)`` for a short, ``abs`` for a long, as written when there is no
         side; ``None`` when absent. The manual gives ``vltotalpos`` no sign.
+
+    Warns
+    -----
+    UserWarning
+        When ``classeoperacao`` is filled but gives no side (the value is kept).
     """
     decimal_total = to_decimal(dict_campos.get("vltotalpos"), str_field="vltotalpos")
     if decimal_total is None:
         return None
+    _warn_side_missing(dict_campos, cls_position=cls_position)
     fn_sign = _DICT_FUTURE_SIGNS.get(cls_position.lado or "", _as_written)
     return fn_sign(decimal_total)
 
@@ -463,9 +496,19 @@ def _option_exposure(dict_campos: dict[str, str], *, cls_position: Position) -> 
     -------
     decimal.Decimal or None
         The notional, negative for a short; ``None`` when quantity or strike is absent.
+
+    Warns
+    -----
+    UserWarning
+        When ``classeoperacao`` is filled but gives no side (the value is kept).
     """
     decimal_strike = to_decimal(dict_campos.get("precoexercicio"), str_field="precoexercicio")
-    return notional((cls_position.quantidade, decimal_strike), str_lado=cls_position.lado)
+    decimal_notional = notional(
+        (cls_position.quantidade, decimal_strike), str_lado=cls_position.lado
+    )
+    if decimal_notional is not None:
+        _warn_side_missing(dict_campos, cls_position=cls_position)
+    return decimal_notional
 
 
 _DICT_EXPOSURE_RULES = {"FUTU": _future_exposure, "OPTN": _option_exposure}
