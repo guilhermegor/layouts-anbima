@@ -26,7 +26,15 @@ class Portfolio(metaclass=TypeChecker):
     nome : str or None
         Fund or portfolio name.
     data_posicao : datetime.date
-        Position date.
+        Position date (data-base): the calendar date as written in the file, with
+        no time-zone conversion. When the 5.0 ``StmtDtTm`` is a timestamp with a
+        UTC offset, the reader keeps its first 10 characters, in the offset the
+        file itself declares. The date is a reference date, not an instant:
+        converting to UTC would file ``2026-12-14T22:00:00-03:00`` under the 15th,
+        and converting to a fixed zone would assume one the package has no reason
+        to. Consequence: a file that writes its timestamp in UTC (``Z``) after
+        21:00 Brasilia time reads as the next calendar day, because that is the
+        date it wrote.
     patrimonio_liquido : decimal.Decimal or None
         Net asset value.
     valor_cota : decimal.Decimal or None

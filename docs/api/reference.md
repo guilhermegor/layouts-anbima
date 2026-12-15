@@ -129,6 +129,14 @@ Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, 
 `data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
 `posicoes` (tupla de `Position`, na ordem do arquivo).
 
+`data_posicao` é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
+**como escrita no arquivo**, sem conversão de fuso horário: quando `StmtDtTm` (5.0) traz um
+horário com deslocamento UTC, o leitor mantém os 10 primeiros caracteres, no deslocamento que o
+próprio arquivo declara. Converter para UTC moveria `2026-12-14T22:00:00-03:00` para o dia 15, e
+converter para um fuso fixo assumiria um fuso que o pacote não tem motivo para supor. Consequência:
+um arquivo que escreve o horário em UTC (`Z`) depois das 21h de Brasília é lido como o dia
+seguinte, porque essa é a data que ele escreveu.
+
 ### `Position`
 
 Uma posição normalizada entre as versões: `tipo` (código ANBIMA de nível 1), `bloco` (origem
