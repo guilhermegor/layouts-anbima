@@ -92,7 +92,10 @@ def _cnpj_with_check_digits(str_base: str) -> str:  # complexity-ok: check-digit
 
 
 _CNPJ = (
-    st.text(alphabet=_CNPJ_CHARS, min_size=12, max_size=12)
+    st.one_of(
+        st.text(alphabet=_CNPJ_CHARS[:10], min_size=12, max_size=12),
+        st.text(alphabet=_CNPJ_CHARS, min_size=12, max_size=12),
+    )
     .map(_cnpj_with_check_digits)
     .filter(is_valid_cnpj)
 )
@@ -466,16 +469,16 @@ def test_hypothesis_profile_is_selected_from_the_environment(
     assert tup_seen == tup_expected
 
 
-@given(str_cnpj=_CNPJ)
-def test_drawn_cnpj_has_valid_check_digits(str_cnpj: str) -> None:
-    """Every drawn CNPJ, letters included, passes ``purepii_br`` validation.
-
-    The strategy filters on the same validator, which rejects repeated-character CNPJs
-    such as all zeros; this guards the check-digit arithmetic that precedes the filter.
+@pytest.mark.parametrize(
+    "tup_case",
+    [("12ABC34501DE", "12ABC34501DE35"), ("112223330001", "11222333000181")],
+)
+def test_cnpj_check_digits_known_vectors(tup_case: tuple[str, str]) -> None:
+    """The check-digit helper reproduces known alphanumeric and numeric CNPJs.
 
     Parameters
     ----------
-    str_cnpj : str
-        A generated alphanumeric CNPJ.
+    tup_case : tuple[str, str]
+        Twelve-character CNPJ base and the full CNPJ with its two check digits.
     """
-    assert is_valid_cnpj(str_cnpj)
+    assert _cnpj_with_check_digits(tup_case[0]) == tup_case[1]
