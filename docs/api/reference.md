@@ -135,12 +135,13 @@ sênior e subordinada, ou uma classe com duas subclasses, manda um bloco por cot
 (`SubAcctDtls`) e o patrimônio líquido aparecem uma vez por extrato. O **primeiro** bloco preenche
 o cabeçalho da `Portfolio`, como sempre; cada bloco seguinte vira uma `Quota` em
 `cotas_adicionais`, na ordem do arquivo. Um extrato de um só bloco, e qualquer arquivo 4.01,
-traz `cotas_adicionais == ()`. Dois blocos idênticos (mesmo ISIN, identificadores e nome) não se
-distinguem e levantam `ValueError`, assim como um elemento desconhecido. `write_50` escreve um
+traz `cotas_adicionais == ()`. Dois blocos com o mesmo ISIN e os mesmos identificadores (ou o mesmo
+nome, se não tiverem nenhum dos dois) não se distinguem e levantam `ValueError`; um elemento
+desconhecido entre os filhos do extrato ou de um `SubAcctDtls` também. `write_50` escreve um
 só bloco e `write_401` não tem onde pôr uma cota extra: ambos levantam `ValueError` para uma
 `Portfolio` com `cotas_adicionais`, em vez de descartá-las. Num arquivo paginado, as cotas extras
-de todas as páginas são unidas, sem repetição. Páginas cujo primeiro bloco difere
-levantam `ValueError`. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
+de todas as páginas são unidas pela identidade do bloco; páginas cujo primeiro bloco difere, ou
+um mesmo bloco com valores diferentes em duas páginas, levantam `ValueError`. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
 tem esses campos). Atenção: `valor_cota` é o do primeiro bloco, mas `patrimonio_liquido` cobre o
 extrato todo; dividir um pelo outro não dá a quantidade de cotas de um fundo com várias séries.
 Quem ignora `cotas_adicionais` não recebe aviso.

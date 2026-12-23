@@ -54,6 +54,9 @@ from layouts_anbima.quota import Quota
 
 
 T = TypeVar("T")
+Identity = tuple[str | None, tuple[tuple[str, str], ...], str | None]
+Page = tuple[tuple[int, bool | None], Portfolio, tuple[Identity, ...]]
+Item = tuple[object, tuple[int, bool | None], Portfolio, tuple[Identity, ...]]
 STR_REPORT_TAG = "SctiesBalAcctgRpt"
 STR_VERSION = "5.0"
 STR_LEVEL_1_TABLE = "TABELA NIVEL 1"
@@ -162,7 +165,7 @@ def _reports(element_root: Element) -> list[Element]:
 
 
 @type_checker
-def _read_items(element_root: Element) -> list[tuple[object, tuple[int, bool | None], Portfolio]]:
+def _read_items(element_root: Element) -> list[Item]:
     """Read every statement with its page and the key that groups the pages of one fund.
 
     Parameters
@@ -182,9 +185,7 @@ def _read_items(element_root: Element) -> list[tuple[object, tuple[int, bool | N
 
 
 @type_checker
-def _read_item(
-    element_report: Element, *, int_index: int
-) -> tuple[object, tuple[int, bool | None], Portfolio]:
+def _read_item(element_report: Element, *, int_index: int) -> Item:
     """Read one statement; an unpaginated one is a single, complete page.
 
     Parameters
@@ -207,13 +208,13 @@ def _read_item(
         if tuple_page not in {None, (1, True)} and portfolio.cnpj is not None
         else int_index
     )
-    return obj_key, tuple_page or (1, True), portfolio
+    return obj_key, tuple_page or (1, True), portfolio, _block_identities(element_report)
 
 
 @type_checker
 def _group_pages(
-    list_items: list[tuple[object, tuple[int, bool | None], Portfolio]],
-) -> dict[object, list[tuple[tuple[int, bool | None], Portfolio]]]:
+    list_items: list[Item],
+) -> dict[object, list[Page]]:
     """Group ``(page, portfolio)`` pairs by their key, keeping the first appearance order.
 
     Parameters
@@ -226,9 +227,9 @@ def _group_pages(
     dict
         Pages by group key.
     """
-    dict_groups: dict[object, list[tuple[tuple[int, bool | None], Portfolio]]] = {}
-    for obj_key, tuple_page, portfolio in list_items:
-        dict_groups.setdefault(obj_key, []).append((tuple_page, portfolio))
+    dict_groups: dict[object, list[Page]] = {}
+    for obj_key, tuple_page, portfolio, tuple_ids in list_items:
+        dict_groups.setdefault(obj_key, []).append((tuple_page, portfolio, tuple_ids))
     return dict_groups
 
 
@@ -255,7 +256,7 @@ def _page(element_report: Element) -> tuple[int, bool | None] | None:
 
 
 @type_checker
-def _merge_pages(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> Portfolio:
+def _merge_pages(list_pages: list[Page]) -> Portfolio:
     """Merge the pages of one fund into a single portfolio.
 
     Parameters
@@ -277,11 +278,11 @@ def _merge_pages(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) ->
     list_sorted = sorted(list_pages, key=lambda tuple_item: tuple_item[0][0])
     _check_numbers(list_sorted)
     _check_last(list_sorted)
-    return _combine(tuple(portfolio for _, portfolio in list_sorted))
+    return _combine(list_sorted)
 
 
 @type_checker
-def _check_numbers(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> None:
+def _check_numbers(list_pages: list[Page]) -> None:
     """Require the page numbers to be 1..n.
 
     Parameters
@@ -319,7 +320,7 @@ def _is_last(bool_flag: bool | None, *, int_pages: int) -> bool:
 
 
 @type_checker
-def _check_last(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> None:
+def _check_last(list_pages: list[Page]) -> None:
     """Require ``LastPgInd`` on the final page only.
 
     Parameters
@@ -341,26 +342,54 @@ def _check_last(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) -> 
 
 
 @type_checker
-def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
+def _merge_quotas(list_pages: list[Page]) -> tuple[Quota, ...]:
+    """Union the extra quotas of the pages by block identity, in first-seen order.
+
+    Parameters
+    ----------
+    list_pages : list of tuple
+        Pages in page order.
+
+    Returns
+    -------
+    tuple of Quota
+        One quota per distinct block.
+
+    Raises
+    ------
+    ValueError
+        When the pages open with blocks of different ISINs, or one block carries different
+        values on two pages.
+    """
+    set_isins = {
+        tuple_ids[0][0] for _, _, tuple_ids in list_pages if tuple_ids and tuple_ids[0][0]
+    }
+    if len(set_isins) > 1:
+        raise ValueError("the pages of one statement open with different BalForAcct blocks")
+    dict_quotas: dict[Identity, Quota] = {}
+    for _, portfolio, tuple_ids in list_pages:
+        for obj_id, cls_quota in zip(tuple_ids[1:], portfolio.cotas_adicionais, strict=True):
+            if dict_quotas.setdefault(obj_id, cls_quota) != cls_quota:
+                raise ValueError("a BalForAcct block has different values on two pages")
+    return tuple(dict_quotas.values())
+
+
+@type_checker
+def _combine(list_pages: list[Page]) -> Portfolio:
     """Join pages: first page's header, gaps filled from later pages, positions concatenated.
 
     Parameters
     ----------
-    tuple_portfolios : tuple of Portfolio
+    list_pages : list of tuple
         Pages in page order.
 
     Returns
     -------
     Portfolio
         The merged portfolio.
-
-    Raises
-    ------
-    ValueError
-        When the pages name different first ``BalForAcct`` blocks, which would mix quotas.
     """
-    if len({portfolio.nome for portfolio in tuple_portfolios if portfolio.nome}) > 1:
-        raise ValueError("the pages of one statement open with different BalForAcct blocks")
+    tuple_portfolios = tuple(portfolio for _, portfolio, _ in list_pages)
+    cotas_adicionais = _merge_quotas(list_pages)
     return replace(
         tuple_portfolios[0],
         tipo_carteira=_first_filled(tuple_portfolios, fn_get=attrgetter("tipo_carteira")),
@@ -369,9 +398,7 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
             tuple_portfolios, fn_get=attrgetter("patrimonio_liquido")
         ),
         valor_cota=_first_filled(tuple_portfolios, fn_get=attrgetter("valor_cota")),
-        cotas_adicionais=tuple(
-            dict.fromkeys(chain.from_iterable(p.cotas_adicionais for p in tuple_portfolios))
-        ),
+        cotas_adicionais=cotas_adicionais,
         posicoes=tuple(chain.from_iterable(portfolio.posicoes for portfolio in tuple_portfolios)),
     )
 
@@ -712,6 +739,30 @@ def _check_structure(element_report: Element) -> None:
 
 
 @type_checker
+def _block_identities(element_report: Element) -> tuple[Identity, ...]:
+    """Return the identity of each ``BalForAcct`` of a statement, in file order.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+
+    Returns
+    -------
+    tuple
+        ``(ISIN, sorted OthrId pairs)`` per block, or the name when it has neither, so a
+        spacing or truncation difference in ``Desc`` does not make a block another one.
+    """
+    list_keys: list[Identity] = []
+    for element_header in element_report.findall("./{*}BalForAcct"):
+        str_isin = _text(element_header, str_path="FinInstrmId/ISIN")
+        tuple_pairs = tuple(sorted(_other_id_pairs(_find(element_header, str_path="FinInstrmId"))))
+        str_name = _text(element_header, str_path="FinInstrmId/Desc")
+        list_keys.append((str_isin, tuple_pairs, None if str_isin or tuple_pairs else str_name))
+    return tuple(list_keys)
+
+
+@type_checker
 def _check_distinct_headers(element_report: Element) -> None:
     """Require the ``BalForAcct`` blocks of a statement to differ in ISIN, ids or name.
 
@@ -723,16 +774,9 @@ def _check_distinct_headers(element_report: Element) -> None:
     Raises
     ------
     ValueError
-        When two ``BalForAcct`` blocks carry the same ISIN, identifiers and name.
+        When two ``BalForAcct`` blocks carry the same ISIN and identifiers (or name, lacking both).
     """
-    list_keys = [
-        (
-            _text(element_header, str_path="FinInstrmId/ISIN"),
-            tuple(sorted(_other_id_pairs(_find(element_header, str_path="FinInstrmId")))),
-            _text(element_header, str_path="FinInstrmId/Desc"),
-        )
-        for element_header in element_report.findall("./{*}BalForAcct")
-    ]
+    list_keys = _block_identities(element_report)
     if len(set(list_keys)) != len(list_keys):
         raise ValueError(f"<{STR_REPORT_TAG}> has BalForAcct blocks that cannot be told apart")
 
