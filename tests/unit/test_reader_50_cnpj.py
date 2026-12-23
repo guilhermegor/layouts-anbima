@@ -54,15 +54,15 @@ def _other_id(str_type: str, *, str_id: str) -> str:
     )
 
 
-def _read_with(*, str_ids: str, bool_owner: bool = True) -> Portfolio:
+def _read_with(*, str_ids: str, str_owner: str = STR_OWNER) -> Portfolio:
     """Read the synthetic fund with its header identifiers replaced.
 
     Parameters
     ----------
     str_ids : str
         The ``OthrId`` elements of the header, in place of the fund's ``CNPJ``.
-    bool_owner : bool
-        Whether the statement keeps its ``AcctOwnr``.
+    str_owner : str
+        The statement's ``AcctOwnr`` element, in place of the synthetic one; empty for none.
 
     Returns
     -------
@@ -70,9 +70,7 @@ def _read_with(*, str_ids: str, bool_owner: bool = True) -> Portfolio:
         The only portfolio of the file.
     """
     str_xml = PATH_50.read_text(encoding="utf-8").replace(STR_FUND_ID, str_ids)
-    if not bool_owner:
-        str_xml = str_xml.replace(STR_OWNER, "")
-    return read_portfolios(str_xml.encode())[0]
+    return read_portfolios(str_xml.replace(STR_OWNER, str_owner).encode())[0]
 
 
 def _ids(cls_portfolio: Portfolio) -> tuple[str | None, str | None, str | None, str | None]:
@@ -162,7 +160,7 @@ def test_read_50_no_fund_identifier_leaves_the_cnpj_empty() -> None:
 
 def test_read_50_no_owner_leaves_the_administrator_empty() -> None:
     """A statement without ``AcctOwnr`` has no administrator."""
-    assert _ids(_read_with(str_ids=STR_FUND_ID, bool_owner=False)) == (
+    assert _ids(_read_with(str_ids=STR_FUND_ID, str_owner="")) == (
         "11222333000181",
         None,
         None,
