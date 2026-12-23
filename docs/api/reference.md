@@ -137,7 +137,10 @@ o cabeçalho da `Portfolio`, como sempre; cada bloco seguinte vira uma `Quota` e
 `cotas_adicionais`, na ordem do arquivo. Um extrato de um só bloco, e qualquer arquivo 4.01,
 traz `cotas_adicionais == ()`. Dois blocos idênticos (mesmo ISIN, identificadores e nome) não se
 distinguem e levantam `ValueError`, assim como um elemento desconhecido. `write_50` escreve um
-só bloco e levanta `ValueError` para uma `Portfolio` com `cotas_adicionais`, em vez de descartá-las.
+só bloco e `write_401` não tem onde pôr uma cota extra: ambos levantam `ValueError` para uma
+`Portfolio` com `cotas_adicionais`, em vez de descartá-las. Num arquivo paginado, as cotas extras
+de todas as páginas são unidas, sem repetição. O ISIN e a quantidade do primeiro bloco não ficam
+na `Portfolio` (ela não tem esses campos).
 
 `data_posicao` é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
 **como escrita no arquivo**, sem conversão de fuso horário: quando `StmtDtTm` (5.0) traz um

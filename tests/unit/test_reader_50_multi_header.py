@@ -12,10 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from layouts_anbima import Quota, read_portfolios, write_50
+from layouts_anbima import Quota, read_portfolios, write_50, write_401
 
 
 PATH_50 = Path(__file__).resolve().parent / "data" / "posicao_50_fundo.xml"
+PATH_PAGED = Path(__file__).resolve().parent / "data" / "posicao_50_paginado.xml"
 STR_END = "</doc:BalForAcct>"
 STR_SENIOR = (
     "<doc:BalForAcct><doc:FinInstrmId><doc:ISIN>BRZZZZCTF001</doc:ISIN>"
@@ -107,3 +108,54 @@ def test_write_50_refuses_additional_quotas() -> None:
     portfolio = replace(read_portfolios(_two_blocks().encode())[0], cnpj="11222333000181")
     with pytest.raises(ValueError, match="cotas_adicionais"):
         write_50(portfolio)
+
+
+def test_write_401_refuses_additional_quotas() -> None:
+    """The 4.01 writer has no place for them, so it refuses rather than drop them."""
+    portfolio = read_portfolios(_two_blocks().encode())[0]
+    with pytest.raises(ValueError, match="cotas_adicionais"):
+        write_401(portfolio)
+
+
+def test_read_50_paginated_extra_quota_repeated_on_each_page_is_kept_once() -> None:
+    """A header repeated on every page contributes its extra quota once."""
+    str_xml = PATH_PAGED.read_text(encoding="utf-8").replace(STR_END, STR_END + STR_SENIOR)
+    list_isins = [q.isin for q in read_portfolios(str_xml.encode())[0].cotas_adicionais]
+    assert list_isins == ["BRZZZZCTF001"]
+
+
+def test_read_50_paginated_extra_quota_on_a_later_page_only_is_kept() -> None:
+    """An extra quota written on page 2 alone is not lost in the merge."""
+    str_xml = PATH_PAGED.read_text(encoding="utf-8")
+    int_cut = str_xml.rindex(STR_END) + len(STR_END)
+    str_late = str_xml[:int_cut] + STR_SENIOR + str_xml[int_cut:]
+    list_isins = [q.isin for q in read_portfolios(str_late.encode())[0].cotas_adicionais]
+    assert list_isins == ["BRZZZZCTF001"]
+
+
+def test_read_50_identical_balforacct_with_ids_in_another_order_are_refused() -> None:
+    """Reordering the ``OthrId`` entries of a repeated block does not make it distinct."""
+    str_a = "<doc:OthrId><doc:Id>1</doc:Id><doc:Tp><doc:Prtry>A</doc:Prtry></doc:Tp></doc:OthrId>"
+    str_b = "<doc:OthrId><doc:Id>2</doc:Id><doc:Tp><doc:Prtry>B</doc:Prtry></doc:Tp></doc:OthrId>"
+    str_first = STR_SENIOR.replace("<doc:Desc>", str_a + str_b + "<doc:Desc>")
+    str_second = STR_SENIOR.replace("<doc:Desc>", str_b + str_a + "<doc:Desc>")
+    str_xml = _two_blocks().replace(STR_SENIOR, str_first + str_second)
+    with pytest.raises(ValueError, match="cannot be told apart"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_extra_quota_without_optional_fields_reads_as_none() -> None:
+    """A bare extra block keeps every field ``None`` rather than failing."""
+    str_bare = (
+        "<doc:BalForAcct><doc:FinInstrmId><doc:Desc>SO NOME</doc:Desc></doc:FinInstrmId>"
+        "</doc:BalForAcct>"
+    )
+    str_xml = _two_blocks().replace(STR_SENIOR, str_bare)
+    assert read_portfolios(str_xml.encode())[0].cotas_adicionais == (Quota(nome="SO NOME"),)
+
+
+def test_read_50_extra_quota_cnpj_falls_back_to_the_class_cnpj() -> None:
+    """``CNPJCLASSE`` gives the quota's CNPJ when the block has no ``CNPJ``."""
+    str_class = STR_SENIOR.replace("<doc:Prtry>CNPJ<", "<doc:Prtry>CNPJCLASSE<")
+    str_xml = _two_blocks().replace(STR_SENIOR, str_class)
+    assert read_portfolios(str_xml.encode())[0].cotas_adicionais[0].cnpj == "99888777000166"

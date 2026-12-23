@@ -32,8 +32,9 @@ def write_401(cls_portfolio: Portfolio) -> bytes:
     Raises
     ------
     ValueError
-        When ``tipo_carteira`` is neither ``fundo`` nor ``carteira``, or a position's ``bloco``
-        is not a 4.01 block (for example one read from a 5.0 file).
+        When ``tipo_carteira`` is neither ``fundo`` nor ``carteira``, a position's ``bloco``
+        is not a 4.01 block (for example one read from a 5.0 file), or ``cotas_adicionais`` is
+        not empty.
 
     Examples
     --------
@@ -41,6 +42,8 @@ def write_401(cls_portfolio: Portfolio) -> bytes:
     >>> (cls_fundo,) = read_portfolios("FD12345678000199_20261203.xml")  # doctest: +SKIP
     >>> bytes_xml = write_401(cls_fundo)  # doctest: +SKIP
     """
+    if cls_portfolio.cotas_adicionais:
+        raise ValueError("write_401 has no place for cotas_adicionais; they would be dropped")
     return tostring(build_401_root(cls_portfolio), encoding="UTF-8", xml_declaration=True)
 
 
@@ -69,7 +72,8 @@ def write_50(cls_portfolio: Portfolio) -> bytes:
     Raises
     ------
     ValueError
-        When a position's ``lado`` is ``D`` (4.01 only), or a ``Decimal`` is not finite.
+        When a position's ``lado`` is ``D`` (4.01 only), a ``Decimal`` is not finite, or
+        ``cotas_adicionais`` is not empty.
 
     Examples
     --------

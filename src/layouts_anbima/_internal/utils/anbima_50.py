@@ -362,13 +362,8 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
             tuple_portfolios, fn_get=attrgetter("patrimonio_liquido")
         ),
         valor_cota=_first_filled(tuple_portfolios, fn_get=attrgetter("valor_cota")),
-        cotas_adicionais=next(
-            (
-                portfolio.cotas_adicionais
-                for portfolio in tuple_portfolios
-                if portfolio.cotas_adicionais
-            ),
-            (),
+        cotas_adicionais=tuple(
+            dict.fromkeys(chain.from_iterable(p.cotas_adicionais for p in tuple_portfolios))
         ),
         posicoes=tuple(chain.from_iterable(portfolio.posicoes for portfolio in tuple_portfolios)),
     )
@@ -726,7 +721,7 @@ def _check_distinct_headers(element_report: Element) -> None:
     list_keys = [
         (
             _text(element_header, str_path="FinInstrmId/ISIN"),
-            tuple(_other_id_pairs(_find(element_header, str_path="FinInstrmId"))),
+            tuple(sorted(_other_id_pairs(_find(element_header, str_path="FinInstrmId")))),
             _text(element_header, str_path="FinInstrmId/Desc"),
         )
         for element_header in element_report.findall("./{*}BalForAcct")
