@@ -81,4 +81,6 @@ def write_50(cls_portfolio: Portfolio) -> bytes:
     >>> (cls_fundo,) = read_portfolios("FD12345678000199_20261203.xml")  # doctest: +SKIP
     >>> bytes_xml = write_50(cls_fundo)  # doctest: +SKIP
     """
+    if cls_portfolio.cotas_adicionais:
+        raise ValueError("write_50 writes one BalForAcct; cotas_adicionais would be dropped")
     return tostring(build_50_root(cls_portfolio), encoding="UTF-8", xml_declaration=True)

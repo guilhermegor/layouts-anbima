@@ -139,9 +139,9 @@ traz `cotas_adicionais == ()`. Dois blocos com o mesmo ISIN e os mesmos identifi
 nome, se não tiverem nenhum dos dois) não se distinguem e levantam `ValueError`; um elemento
 desconhecido entre os filhos do extrato ou de um `SubAcctDtls` também. `write_50` escreve um
 só bloco e `write_401` não tem onde pôr uma cota extra: ambos levantam `ValueError` para uma
-`Portfolio` com `cotas_adicionais`, em vez de descartá-las. Num arquivo paginado, as cotas extras
-de todas as páginas são unidas pela identidade do bloco; páginas cujo primeiro bloco difere, ou
-um mesmo bloco com valores diferentes em duas páginas, levantam `ValueError`. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
+`Portfolio` com `cotas_adicionais`, em vez de descartá-las. Um extrato paginado
+(mais de uma página) com vários `BalForAcct` em alguma página ainda não é suportado e levanta
+`ValueError` (veja #81); com um bloco por página, junta como antes. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
 tem esses campos). Atenção: `valor_cota` é o do primeiro bloco, mas `patrimonio_liquido` cobre o
 extrato todo; dividir um pelo outro não dá a quantidade de cotas de um fundo com várias séries.
 Quem ignora `cotas_adicionais` não recebe aviso.
