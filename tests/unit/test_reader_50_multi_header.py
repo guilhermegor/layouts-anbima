@@ -164,13 +164,44 @@ def test_read_50_same_isin_and_ids_with_another_name_are_refused() -> None:
         read_portfolios(str_xml.encode())
 
 
-def test_read_50_pages_with_different_single_blocks_are_refused() -> None:
-    """Pages whose only BalForAcct differ are not one statement, so no block is lost."""
+def _paged_with_isins(*, str_page_1: str, str_page_2: str) -> bytes:
+    """Return the paged file with an ISIN (when given) on each page's ``BalForAcct``.
+
+    Parameters
+    ----------
+    str_page_1 : str
+        ISIN of page 1, or empty for none.
+    str_page_2 : str
+        ISIN of page 2, or empty for none.
+
+    Returns
+    -------
+    bytes
+        The XML.
+    """
     str_xml = PATH_PAGED.read_text(encoding="utf-8")
     str_tag = "<doc:FinInstrmId>"
-    int_last = str_xml.rindex(str_tag) + len(str_tag)
-    str_other = str_xml[:int_last] + "<doc:ISIN>BRQQQQCTF009</doc:ISIN>" + str_xml[int_last:]
-    int_first = str_other.index(str_tag) + len(str_tag)
-    str_other = str_other[:int_first] + "<doc:ISIN>BRQQQQCTF001</doc:ISIN>" + str_other[int_first:]
-    with pytest.raises(ValueError, match="Pgntn"):
-        read_portfolios(str_other.encode())
+    int_second = str_xml.rindex(str_tag, 0, str_xml.rindex(STR_END)) + len(str_tag)
+    str_xml = (
+        str_xml[:int_second]
+        + f"<doc:ISIN>{str_page_2}</doc:ISIN>" * bool(str_page_2)
+        + str_xml[int_second:]
+    )
+    int_first = str_xml.index(str_tag) + len(str_tag)
+    str_xml = (
+        str_xml[:int_first]
+        + f"<doc:ISIN>{str_page_1}</doc:ISIN>" * bool(str_page_1)
+        + str_xml[int_first:]
+    )
+    return str_xml.encode()
+
+
+def test_read_50_pages_with_different_first_isins_are_refused() -> None:
+    """Pages whose first BalForAcct carry different ISINs would lose a block."""
+    with pytest.raises(ValueError, match="different ISINs"):
+        read_portfolios(_paged_with_isins(str_page_1="BRQQQQCTF001", str_page_2="BRQQQQCTF009"))
+
+
+def test_read_50_pages_with_an_isin_on_one_page_only_still_merge() -> None:
+    """A page without the ISIN is accepted, as on main."""
+    assert len(read_portfolios(_paged_with_isins(str_page_1="BRQQQQCTF001", str_page_2=""))) == 1

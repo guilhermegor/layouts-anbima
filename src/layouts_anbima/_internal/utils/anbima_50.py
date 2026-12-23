@@ -134,11 +134,12 @@ def read_50(element_root: Element) -> list[Portfolio]:
     Raises
     ------
     ValueError
-        When the pages of a fund are not 1..n or its last page is not flagged ``LastPgInd``.
+        When the pages of a fund are not 1..n or its last page is not flagged ``LastPgInd``, or
+        two of its pages name different ISINs on their first ``BalForAcct``.
     """
-    return [
-        _merge_pages(list_pages) for list_pages in _group_pages(_read_items(element_root)).values()
-    ]
+    list_items = _read_items(element_root)
+    _check_first_isins(list_items, list_reports=_reports(element_root))
+    return [_merge_pages(list_pages) for list_pages in _group_pages(list_items).values()]
 
 
 @type_checker
@@ -199,13 +200,12 @@ def _read_item(
     -------
     tuple
         ``(group key, (PgNb, LastPgInd), portfolio)``. Only a statement in a multi-page set
-        with a CNPJ is grouped (by CNPJ, date and first ``BalForAcct`` ISIN); any other is
-        alone.
+        with a CNPJ is grouped (by CNPJ and date); any other is alone.
     """
     tuple_page = _page(element_report)
     portfolio = _read_report(element_report)
     obj_key = (
-        (portfolio.cnpj, portfolio.data_posicao, _first_isin(element_report))
+        (portfolio.cnpj, portfolio.data_posicao)
         if tuple_page not in {None, (1, True)} and portfolio.cnpj is not None
         else int_index
     )
@@ -709,20 +709,35 @@ def _check_structure(element_report: Element) -> None:
 
 
 @type_checker
-def _first_isin(element_report: Element) -> str | None:
-    """Return the ISIN of the first ``BalForAcct`` of a statement, or ``None``.
+def _check_first_isins(
+    list_items: list[tuple[object, tuple[int, bool | None], Portfolio]],
+    *,
+    list_reports: list[Element],
+) -> None:
+    """Refuse pages of one statement whose first ``BalForAcct`` name different ISINs.
+
+    A page with no ISIN is accepted, as the pages of a fund may not all repeat it.
 
     Parameters
     ----------
-    element_report : xml.etree.ElementTree.Element
-        A ``SctiesBalAcctgRpt`` element.
+    list_items : list of tuple
+        Output of the item reader, one per statement.
+    list_reports : list of xml.etree.ElementTree.Element
+        The statements, in the same order.
 
-    Returns
-    -------
-    str or None
-        The ISIN; pages of one fund that name different ones are not one statement.
+    Raises
+    ------
+    ValueError
+        When two pages of one group carry different non-empty first ISINs.
     """
-    return _text(element_report.find("./{*}BalForAcct"), str_path="FinInstrmId/ISIN")
+    set_pairs = {
+        (tuple_item[0], str_isin)
+        for tuple_item, element_report in zip(list_items, list_reports, strict=True)
+        if (str_isin := _text(element_report.find("./{*}BalForAcct"), str_path="FinInstrmId/ISIN"))
+    }
+    list_keys = [obj_key for obj_key, _ in set_pairs]
+    if len(list_keys) != len(set(list_keys)):
+        raise ValueError("pages of one statement name different ISINs on their first BalForAcct")
 
 
 @type_checker
