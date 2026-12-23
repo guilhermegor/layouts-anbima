@@ -1,0 +1,109 @@
+"""Unit tests for a 5.0 statement with several ``BalForAcct`` (series, classes, subclasses).
+
+Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, block 4 (``BalForAcct``
+is ``[1..n]``), printed pages 16 and 27-29. Every identifier below is invented.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from layouts_anbima import Quota, read_portfolios, write_50
+
+
+PATH_50 = Path(__file__).resolve().parent / "data" / "posicao_50_fundo.xml"
+STR_END = "</doc:BalForAcct>"
+STR_SENIOR = (
+    "<doc:BalForAcct><doc:FinInstrmId><doc:ISIN>BRZZZZCTF001</doc:ISIN>"
+    "<doc:OthrId><doc:Id>99888777000166</doc:Id><doc:Tp><doc:Prtry>CNPJ</doc:Prtry></doc:Tp>"
+    "</doc:OthrId><doc:Desc>FUNDO SINTETICO SENIOR</doc:Desc></doc:FinInstrmId>"
+    "<doc:AggtBal><doc:ShrtLngInd>LONG</doc:ShrtLngInd><doc:Qty><doc:Qty><doc:Qty>"
+    "<doc:Unit>250</doc:Unit></doc:Qty></doc:Qty></doc:Qty></doc:AggtBal>"
+    "<doc:PricDtls><doc:Tp><doc:Cd>NAVL</doc:Cd></doc:Tp><doc:Val>"
+    '<doc:Amt Ccy="BRL">99.5</doc:Amt></doc:Val></doc:PricDtls></doc:BalForAcct>'
+)
+
+
+def _two_blocks() -> str:
+    """Return the synthetic fund file with a second ``BalForAcct`` after the first.
+
+    Returns
+    -------
+    str
+        The XML text.
+    """
+    str_xml = PATH_50.read_text(encoding="utf-8")
+    int_cut = str_xml.index(STR_END) + len(STR_END)
+    return str_xml[:int_cut] + STR_SENIOR + str_xml[int_cut:]
+
+
+def test_read_50_two_balforacct_keep_the_first_as_header() -> None:
+    """The first block fills the header exactly as in a one-block file."""
+    portfolio = read_portfolios(_two_blocks().encode())[0]
+    assert (portfolio.cnpj, portfolio.nome, portfolio.valor_cota) == (
+        "11222333000181",
+        "FUNDO SINTETICO PREV FIM",
+        Decimal("1234.56789"),
+    )
+
+
+def test_read_50_two_balforacct_second_becomes_a_quota() -> None:
+    """The second block is read, whole, into ``cotas_adicionais``."""
+    portfolio = read_portfolios(_two_blocks().encode())[0]
+    assert portfolio.cotas_adicionais == (
+        Quota(
+            isin="BRZZZZCTF001",
+            cnpj="99888777000166",
+            nome="FUNDO SINTETICO SENIOR",
+            valor_cota=Decimal("99.5"),
+            quantidade=Decimal("250"),
+        ),
+    )
+
+
+def test_read_50_two_balforacct_positions_are_read_once() -> None:
+    """The assets belong to the statement, not to each block."""
+    portfolio = read_portfolios(_two_blocks().encode())[0]
+    assert portfolio.posicoes == read_portfolios(PATH_50)[0].posicoes
+
+
+def test_read_50_one_balforacct_has_no_additional_quota() -> None:
+    """A one-block statement reads as before: no extra quota."""
+    assert read_portfolios(PATH_50)[0].cotas_adicionais == ()
+
+
+def test_read_50_three_balforacct_keep_file_order() -> None:
+    """Every extra block is kept, in file order."""
+    str_xml = _two_blocks()
+    str_third = STR_SENIOR.replace("BRZZZZCTF001", "BRZZZZCTF002").replace("SENIOR", "JUNIOR")
+    int_cut = str_xml.index(STR_SENIOR) + len(STR_SENIOR)
+    portfolio = read_portfolios((str_xml[:int_cut] + str_third + str_xml[int_cut:]).encode())[0]
+    assert [cls_quota.isin for cls_quota in portfolio.cotas_adicionais] == [
+        "BRZZZZCTF001",
+        "BRZZZZCTF002",
+    ]
+
+
+def test_read_50_identical_balforacct_are_refused() -> None:
+    """Two blocks with the same ISIN, ids and name cannot be told apart."""
+    str_xml = _two_blocks().replace(STR_SENIOR, STR_SENIOR + STR_SENIOR)
+    with pytest.raises(ValueError, match="cannot be told apart"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_unknown_element_is_still_refused_with_two_blocks() -> None:
+    """The unknown-element refusal is unchanged by several blocks."""
+    str_xml = _two_blocks().replace("<doc:SfkpgAcct>", "<doc:Zzz/><doc:SfkpgAcct>", 1)
+    with pytest.raises(ValueError, match="unknown 5.0 element"):
+        read_portfolios(str_xml.encode())
+
+
+def test_write_50_refuses_additional_quotas() -> None:
+    """The writer writes one block, so it refuses rather than drop the others."""
+    portfolio = replace(read_portfolios(_two_blocks().encode())[0], cnpj="11222333000181")
+    with pytest.raises(ValueError, match="cotas_adicionais"):
+        write_50(portfolio)

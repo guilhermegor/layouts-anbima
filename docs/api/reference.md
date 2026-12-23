@@ -127,7 +127,17 @@ Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolio
 
 Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
 `data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
-`posicoes` (tupla de `Position`, na ordem do arquivo).
+`posicoes` (tupla de `Position`, na ordem do arquivo) e `cotas_adicionais` (tupla de `Quota`).
+
+**Vários `BalForAcct` (5.0).** O bloco `BalForAcct` é `[1..n]` no manual da ANBIMA: repete para
+informar as séries, classes ou subclasses do fundo (um FIDC não adaptado à RCVM 175 com séries
+sênior e subordinada, ou uma classe com duas subclasses, manda um bloco por cota). Os ativos
+(`SubAcctDtls`) e o patrimônio líquido aparecem uma vez por extrato. O **primeiro** bloco preenche
+o cabeçalho da `Portfolio`, como sempre; cada bloco seguinte vira uma `Quota` em
+`cotas_adicionais`, na ordem do arquivo. Um extrato de um só bloco, e qualquer arquivo 4.01,
+traz `cotas_adicionais == ()`. Dois blocos idênticos (mesmo ISIN, identificadores e nome) não se
+distinguem e levantam `ValueError`, assim como um elemento desconhecido. `write_50` escreve um
+só bloco e levanta `ValueError` para uma `Portfolio` com `cotas_adicionais`, em vez de descartá-las.
 
 `data_posicao` é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
 **como escrita no arquivo**, sem conversão de fuso horário: quando `StmtDtTm` (5.0) traz um
@@ -136,6 +146,12 @@ próprio arquivo declara. Converter para UTC moveria `2026-12-14T22:00:00-03:00`
 converter para um fuso fixo assumiria um fuso que o pacote não tem motivo para supor. Consequência:
 um arquivo que escreve o horário em UTC (`Z`) a partir das 21h de Brasília é lido como o dia
 seguinte, porque essa é a data que ele escreveu.
+
+### `Quota`
+
+Um bloco `BalForAcct` além do primeiro, numa 5.0: `isin`, `cnpj` (o que o bloco declara, em
+dígitos; não é conferido com o cadastro da CVM), `nome`, `valor_cota` (`PricDtls` `NAVL`) e
+`quantidade` (`AggtBal`). Todos podem ser `None`.
 
 ### `Position`
 

@@ -182,9 +182,12 @@ def _require(cls_portfolio: Portfolio) -> None:
     Raises
     ------
     ValueError
-        When ``cnpj``, ``patrimonio_liquido`` or ``valor_cota`` is missing, or ``valor_cota``
+        When ``cotas_adicionais`` is not empty, ``cnpj``, ``patrimonio_liquido`` or
+        ``valor_cota`` is missing, or ``valor_cota``
         is zero (the quota count of the header is the net asset value over the quota value).
     """
+    if cls_portfolio.cotas_adicionais:
+        raise ValueError("write_50 writes one BalForAcct; cotas_adicionais would be dropped")
     list_missing = _missing(
         {
             "cnpj": cls_portfolio.cnpj,

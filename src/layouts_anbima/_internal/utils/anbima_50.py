@@ -9,6 +9,22 @@ References
 ----------
 ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, and the XSDs
 ``semt.003.001.04.xsd``, ``head.001.001.01.xsd`` and ``SchemaBalanceForSubAccountBrazil.xsd``.
+
+ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, block 4 (``BalForAcct``, ``[1..n]``,
+"Detalhes do Classe, Subclasse ou Carteira Administrada"), printed pages 16 and 27-29: the block
+repeats to inform the classes, series and quotas of a fund, "Fundos FIDC com múltiplas series
+(Não adaptados) [1..n]" among them; a class with two subclasses sends three. The assets
+(``SubAcctDtls``) and the net asset value (``AcctBaseCcyTtlAmts``) occur once per statement.
+
+ANBIMA, *Perguntas e Respostas — Arquivo de Posição 5.0*, question 12: a class with subclasses
+reports the subclasses' quotas, and the class quota value is only managerial.
+
+CVM public registry (``registro_fundo_classe.zip``, ``dados.cvm.gov.br``): a FIDC whose position
+file carries two ``BalForAcct`` is registered with one class and two subclasses (senior and
+subordinated), matching the two blocks.
+
+Reading rule: the first ``BalForAcct`` is the header of the ``Portfolio``; each further one is a
+``Quota`` in ``Portfolio.cotas_adicionais``. Two blocks that cannot be told apart are refused.
 """
 
 from __future__ import annotations
@@ -34,6 +50,7 @@ from layouts_anbima._internal.utils.anbima_values import (
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
+from layouts_anbima.quota import Quota
 
 
 T = TypeVar("T")
@@ -345,6 +362,14 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
             tuple_portfolios, fn_get=attrgetter("patrimonio_liquido")
         ),
         valor_cota=_first_filled(tuple_portfolios, fn_get=attrgetter("valor_cota")),
+        cotas_adicionais=next(
+            (
+                portfolio.cotas_adicionais
+                for portfolio in tuple_portfolios
+                if portfolio.cotas_adicionais
+            ),
+            (),
+        ),
         posicoes=tuple(chain.from_iterable(portfolio.posicoes for portfolio in tuple_portfolios)),
     )
 
@@ -558,7 +583,8 @@ def _read_report(element_report: Element) -> Portfolio:
     dt_posicao = to_date(str_data, str_field="StmtDtTm")
     if dt_posicao is None:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
-    element_header = _find(element_report, str_path="BalForAcct")
+    list_headers = element_report.findall("./{*}BalForAcct")
+    element_header = list_headers[0] if list_headers else None
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
     str_arquivo = dict_ids.get("TIPOARQUIVO")
     str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
@@ -581,6 +607,34 @@ def _read_report(element_report: Element) -> Portfolio:
         posicoes=tuple(
             _read_position(element_balance)
             for element_balance in element_report.findall("./{*}SubAcctDtls/{*}BalForSubAcct")
+        ),
+        cotas_adicionais=tuple(_read_quota(element_extra) for element_extra in list_headers[1:]),
+    )
+
+
+@type_checker
+def _read_quota(element_header: Element) -> Quota:
+    """Read an extra ``BalForAcct`` (after the first) as a quota series, class or subclass.
+
+    Parameters
+    ----------
+    element_header : xml.etree.ElementTree.Element
+        A ``BalForAcct`` element.
+
+    Returns
+    -------
+    Quota
+        Its ISIN, CNPJ, name, quota value and quota count.
+    """
+    dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
+    return Quota(
+        isin=_text(element_header, str_path="FinInstrmId/ISIN"),
+        cnpj=to_cnpj(_first_id(dict_ids, tuple_keys=(*TUPLE_PORTFOLIO_CNPJ, "CNPJCLASSE"))),
+        nome=_text(element_header, str_path="FinInstrmId/Desc"),
+        valor_cota=_nav(element_header),
+        quantidade=to_decimal(
+            _text(element_header, str_path="AggtBal/Qty/Qty/Qty/Unit"),
+            str_field="AggtBal/Qty/Unit",
         ),
     )
 
@@ -642,8 +696,8 @@ def _check_structure(element_report: Element) -> None:
     Raises
     ------
     ValueError
-        When a child of the statement or of a ``SubAcctDtls`` is not a known element, or the
-        statement has more than one ``BalForAcct``.
+        When a child of the statement or of a ``SubAcctDtls`` is not a known element, or two
+        ``BalForAcct`` blocks cannot be told apart.
     """
     list_unknown = _unknown_children(element_report, tuple_known=TUPLE_REPORT_CHILDREN)
     list_unknown += _unknown_in_sub_accounts(element_report)
@@ -652,12 +706,12 @@ def _check_structure(element_report: Element) -> None:
             f"unknown 5.0 element(s) {', '.join(f'<{str_tag}>' for str_tag in list_unknown)}"
             f" under <{STR_REPORT_TAG}>"
         )
-    _check_single_header(element_report)
+    _check_distinct_headers(element_report)
 
 
 @type_checker
-def _check_single_header(element_report: Element) -> None:
-    """Require at most one ``BalForAcct``, since only the first is read.
+def _check_distinct_headers(element_report: Element) -> None:
+    """Require the ``BalForAcct`` blocks of a statement to differ in ISIN, ids or name.
 
     Parameters
     ----------
@@ -667,10 +721,18 @@ def _check_single_header(element_report: Element) -> None:
     Raises
     ------
     ValueError
-        When the statement has more than one ``BalForAcct``.
+        When two ``BalForAcct`` blocks carry the same ISIN, identifiers and name.
     """
-    if len(element_report.findall("./{*}BalForAcct")) > 1:
-        raise ValueError(f"<{STR_REPORT_TAG}> has more than one BalForAcct")
+    list_keys = [
+        (
+            _text(element_header, str_path="FinInstrmId/ISIN"),
+            tuple(_other_id_pairs(_find(element_header, str_path="FinInstrmId"))),
+            _text(element_header, str_path="FinInstrmId/Desc"),
+        )
+        for element_header in element_report.findall("./{*}BalForAcct")
+    ]
+    if len(set(list_keys)) != len(list_keys):
+        raise ValueError(f"<{STR_REPORT_TAG}> has BalForAcct blocks that cannot be told apart")
 
 
 @type_checker
