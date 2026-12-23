@@ -6,7 +6,6 @@ is ``[1..n]``), printed pages 16 and 27-29. Every identifier below is invented.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -105,7 +104,7 @@ def test_read_50_unknown_element_is_still_refused_with_two_blocks() -> None:
 
 def test_write_50_refuses_additional_quotas() -> None:
     """The writer writes one block, so it refuses rather than drop the others."""
-    portfolio = replace(read_portfolios(_two_blocks().encode())[0], cnpj="11222333000181")
+    portfolio = read_portfolios(_two_blocks().encode())[0]
     with pytest.raises(ValueError, match="cotas_adicionais"):
         write_50(portfolio)
 
@@ -155,3 +154,23 @@ def test_read_50_paginated_multi_balforacct_is_refused() -> None:
 def test_read_50_paginated_single_balforacct_still_merges() -> None:
     """A paged statement with one block per page merges as before."""
     assert len(read_portfolios(PATH_PAGED)) == 1
+
+
+def test_read_50_same_isin_and_ids_with_another_name_are_refused() -> None:
+    """The same ISIN and ids under another name is the same block, not a new one."""
+    str_renamed = STR_SENIOR.replace("FUNDO SINTETICO SENIOR", "OUTRO NOME")
+    str_xml = _two_blocks().replace(STR_SENIOR, STR_SENIOR + str_renamed)
+    with pytest.raises(ValueError, match="cannot be told apart"):
+        read_portfolios(str_xml.encode())
+
+
+def test_read_50_pages_with_different_single_blocks_are_refused() -> None:
+    """Pages whose only BalForAcct differ are not one statement, so no block is lost."""
+    str_xml = PATH_PAGED.read_text(encoding="utf-8")
+    str_tag = "<doc:FinInstrmId>"
+    int_last = str_xml.rindex(str_tag) + len(str_tag)
+    str_other = str_xml[:int_last] + "<doc:ISIN>BRQQQQCTF009</doc:ISIN>" + str_xml[int_last:]
+    int_first = str_other.index(str_tag) + len(str_tag)
+    str_other = str_other[:int_first] + "<doc:ISIN>BRQQQQCTF001</doc:ISIN>" + str_other[int_first:]
+    with pytest.raises(ValueError, match="Pgntn"):
+        read_portfolios(str_other.encode())

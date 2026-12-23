@@ -199,12 +199,13 @@ def _read_item(
     -------
     tuple
         ``(group key, (PgNb, LastPgInd), portfolio)``. Only a statement in a multi-page set
-        with a CNPJ is grouped (by CNPJ and date); any other is alone in its group.
+        with a CNPJ is grouped (by CNPJ, date and first ``BalForAcct`` ISIN); any other is
+        alone.
     """
     tuple_page = _page(element_report)
     portfolio = _read_report(element_report)
     obj_key = (
-        (portfolio.cnpj, portfolio.data_posicao)
+        (portfolio.cnpj, portfolio.data_posicao, _first_isin(element_report))
         if tuple_page not in {None, (1, True)} and portfolio.cnpj is not None
         else int_index
     )
@@ -708,6 +709,47 @@ def _check_structure(element_report: Element) -> None:
 
 
 @type_checker
+def _first_isin(element_report: Element) -> str | None:
+    """Return the ISIN of the first ``BalForAcct`` of a statement, or ``None``.
+
+    Parameters
+    ----------
+    element_report : xml.etree.ElementTree.Element
+        A ``SctiesBalAcctgRpt`` element.
+
+    Returns
+    -------
+    str or None
+        The ISIN; pages of one fund that name different ones are not one statement.
+    """
+    return _text(element_report.find("./{*}BalForAcct"), str_path="FinInstrmId/ISIN")
+
+
+@type_checker
+def _block_identity(
+    element_header: Element | None,
+) -> tuple[str | None, tuple[tuple[str, str], ...], str | None]:
+    """Return what tells a ``BalForAcct`` apart: its ISIN and sorted ids, else its name.
+
+    Parameters
+    ----------
+    element_header : xml.etree.ElementTree.Element or None
+        A ``BalForAcct`` element.
+
+    Returns
+    -------
+    tuple
+        ``(ISIN, sorted OthrId pairs, name)``; the name only when the block has neither an
+        ISIN nor an id, so a spacing or truncation difference in ``Desc`` is harmless.
+        The pairs hold non-empty strings only, so they always sort.
+    """
+    str_isin = _text(element_header, str_path="FinInstrmId/ISIN")
+    tuple_pairs = tuple(sorted(_other_id_pairs(_find(element_header, str_path="FinInstrmId"))))
+    str_name = _text(element_header, str_path="FinInstrmId/Desc")
+    return str_isin, tuple_pairs, None if str_isin or tuple_pairs else str_name
+
+
+@type_checker
 def _check_distinct_headers(element_report: Element) -> None:
     """Require the ``BalForAcct`` blocks of a statement to differ in ISIN, ids or name.
 
@@ -719,14 +761,11 @@ def _check_distinct_headers(element_report: Element) -> None:
     Raises
     ------
     ValueError
-        When two ``BalForAcct`` blocks carry the same ISIN, identifiers and name.
+        When two ``BalForAcct`` blocks carry the same ISIN and identifiers (or the same name,
+        when they have neither).
     """
     list_keys = [
-        (
-            _text(element_header, str_path="FinInstrmId/ISIN"),
-            tuple(sorted(_other_id_pairs(_find(element_header, str_path="FinInstrmId")))),
-            _text(element_header, str_path="FinInstrmId/Desc"),
-        )
+        _block_identity(element_header)
         for element_header in element_report.findall("./{*}BalForAcct")
     ]
     if len(set(list_keys)) != len(list_keys):
