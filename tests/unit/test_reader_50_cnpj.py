@@ -268,6 +268,33 @@ def test_write_50_without_administrator_reads_back_without_one() -> None:
     assert read_portfolios(write_50(cls_portfolio))[0].cnpj_administrador is None
 
 
+def test_read_50_person_holder_is_read_from_cpftitular() -> None:
+    """A managed portfolio owned by a person is keyed by ``CPFTITULAR``, not the owner block."""
+    cls_portfolio = _read_with(
+        str_ids=_other_id("TIPOARQUIVO", str_id="POSICAOCARTEIRA")
+        + _other_id("CPFTITULAR", str_id="123.456.789-09")
+    )
+    assert _ids(cls_portfolio) == ("12345678909", None, None, STR_ADMINISTRATOR)
+
+
+def test_write_50_person_holder_is_written_as_cpftitular_and_round_trips() -> None:
+    """An 11-digit holder of a ``carteira`` is written under the person key of the manual."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira="carteira",
+        cnpj="12345678909",
+        nome="CARTEIRA SINTETICA",
+        data_posicao=date(2026, 12, 3),
+        patrimonio_liquido=Decimal(100),
+        valor_cota=Decimal(2),
+    )
+    str_xml = _written(cls_portfolio)
+    assert (
+        "<doc:Id>12345678909</doc:Id><doc:Tp><doc:Prtry>CPFTITULAR</doc:Prtry>" in str_xml,
+        read_portfolios(str_xml.encode())[0].cnpj,
+    ) == (True, "12345678909")
+
+
 def test_write_50_without_cnpj_is_still_refused() -> None:
     """A portfolio with no fund CNPJ cannot be written, whatever its administrator."""
     cls_portfolio = replace(_PORTFOLIO, cnpj=None, cnpj_classe=None, cnpj_casca=None)

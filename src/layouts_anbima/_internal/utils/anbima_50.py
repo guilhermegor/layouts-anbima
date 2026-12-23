@@ -43,7 +43,8 @@ Reading rule: the first ``BalForAcct`` is the header of the ``Portfolio``; each 
 ``Quota`` in ``Portfolio.cotas_adicionais``. Two blocks that cannot be told apart are refused.
 A statement paginated over several pages with several blocks is refused for now (#81).
 
-Header CNPJ precedence: ``CNPJ``, ``CNPJTITULAR``, ``CNPJCLASSE``, ``CNPJCASCA``; none of them
+Header CNPJ precedence: ``CNPJ``, ``CNPJTITULAR``, ``CPFTITULAR``, ``CNPJCLASSE``,
+``CNPJCASCA``; none of them
 leaves ``Portfolio.cnpj`` empty. ``AcctOwnr`` fills ``cnpj_administrador`` and nothing else.
 """
 
@@ -81,6 +82,7 @@ STR_POSITION_PRICE_TYPE = "MRKT"
 TUPLE_PRICE_PREFERENCE = (STR_POSITION_PRICE_TYPE, "INDC")
 TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTRATO BTC")
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
+TUPLE_PERSON_HOLDER = ("CPFTITULAR",)
 TUPLE_ADAPTED_FUND_CNPJ = ("CNPJCLASSE", "CNPJCASCA")
 TUPLE_FALSE_BOOLEANS = ("false", "0")
 DICT_FILE_TYPES = {"POSICAOCARTEIRA": "carteira", "POSICAOFUNDO": "fundo"}
@@ -613,7 +615,14 @@ def _read_report(element_report: Element) -> Portfolio:
     str_arquivo = dict_ids.get("TIPOARQUIVO")
     str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
     str_cnpj = to_holder_id(
-        _first_id(dict_ids, tuple_keys=(*TUPLE_PORTFOLIO_CNPJ, *TUPLE_ADAPTED_FUND_CNPJ)),
+        _first_id(
+            dict_ids,
+            tuple_keys=(
+                *TUPLE_PORTFOLIO_CNPJ,
+                *TUPLE_PERSON_HOLDER,
+                *TUPLE_ADAPTED_FUND_CNPJ,
+            ),
+        ),
         bool_person=str_tipo == "carteira",
     )
     return Portfolio(

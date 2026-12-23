@@ -120,8 +120,8 @@ os dados da custódia de cada `SubAcctDtls` (`SfkpgAcct`) são os do próprio fu
 os guarda. A regra de negócio que compara o somatório dos ativos com o patrimônio líquido fica com
 o validador da ANBIMA.
 
-Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolios` devolve a mesma
-`Portfolio`.
+Para uma `Portfolio` lida de um arquivo 5.0 com um só `BalForAcct` e com `cnpj`, ler o resultado
+com `read_portfolios` devolve a mesma `Portfolio`.
 
 ---
 
@@ -135,7 +135,8 @@ Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, 
 `cnpj_casca` e `cnpj_classe`.
 
 **CNPJ do cabeçalho (5.0).** O `cnpj` da `Portfolio` é o do próprio fundo, na ordem de
-precedência `CNPJ`, `CNPJTITULAR`, `CNPJCLASSE`, `CNPJCASCA` (os identificadores do primeiro
+precedência `CNPJ`, `CNPJTITULAR`, `CPFTITULAR` (o titular pessoa física de uma `carteira`),
+`CNPJCLASSE`, `CNPJCASCA` (os identificadores do primeiro
 `BalForAcct`, em `FinInstrmId/OthrId`). Num arquivo adaptado à RCVM 175 o fundo é a classe (o
 nome do arquivo `CL`/`FC` traz o CNPJ da classe, e o cadastro da CVM chaveia a classe por
 `CNPJ_Classe`), por isso `CNPJCLASSE` vem antes do fundo casca; ambos ficam também em
@@ -143,6 +144,13 @@ nome do arquivo `CL`/`FC` traz o CNPJ da classe, e o cadastro da CVM chaveia a c
 **administrador** (manual 5.0, bloco 2) e só preenche `cnpj_administrador`: ele nunca vira o
 `cnpj` do fundo. Sem nenhum identificador do fundo, `cnpj` fica `None` (e `write_50` o recusa),
 em vez de apontar para o administrador.
+
+Mudança de comportamento: antes, a leitura 5.0 usava o `AcctOwnr` como `cnpj` quando o primeiro
+bloco não trazia `CNPJ` nem `CNPJTITULAR`, e não preenchia `cnpj_administrador`. Agora um arquivo
+que identifica o fundo só pelo `AcctOwnr` lê `cnpj=None`, com o valor em `cnpj_administrador`. Os
+arquivos de versões anteriores de `write_50` escreviam o CNPJ do fundo no `AcctOwnr` (e também no
+`OthrId`): o `cnpj` deles não muda, mas o `cnpj_administrador` lido deles é o do próprio fundo.
+Agora o `write_50` só escreve o `AcctOwnr` a partir de `cnpj_administrador`.
 
 **Vários `BalForAcct` (5.0).** O bloco `BalForAcct` é `[1..n]` no manual da ANBIMA: repete para
 informar as séries, classes ou subclasses do fundo (um FIDC não adaptado à RCVM 175 com séries

@@ -894,10 +894,11 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
     """Return the ``BalForAcct`` header as ``campos``-style fields.
 
     A managed portfolio is flagged ``TIPOARQUIVO = POSICAOCARTEIRA`` and keyed by
-    ``CNPJTITULAR``, a fund ``POSICAOFUNDO`` and ``CNPJ``, the markers the reader looks for; a
-    portfolio of unknown kind gets no ``TIPOARQUIVO``. ``CNPJCASCA`` and ``CNPJCLASSE`` are
-    written when set, and then ``CNPJ`` only when it is not already what the reader takes from
-    them, as the manual keeps ``CNPJ`` for funds not adapted to CVM 175.
+    ``CNPJTITULAR`` (``CPFTITULAR`` for a person), a fund ``POSICAOFUNDO`` and ``CNPJ``, the
+    markers the reader looks for; a portfolio of unknown kind gets no ``TIPOARQUIVO``.
+    ``CNPJCASCA`` and ``CNPJCLASSE`` are written when set, and then ``CNPJ`` only when it is
+    not already what the reader takes from them, as the manual keeps ``CNPJ`` for funds not
+    adapted to CVM 175.
 
     Parameters
     ----------
@@ -915,7 +916,7 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
         cls_portfolio.cnpj_classe or cls_portfolio.cnpj_casca
     )
     return {
-        f"{STR_OTHER_ID}{'CNPJ' if bool_fund else 'CNPJTITULAR'}": (
+        f"{STR_OTHER_ID}{'CNPJ' if bool_fund else _scheme(str(cls_portfolio.cnpj)) + 'TITULAR'}": (
             None if bool_implied else cls_portfolio.cnpj
         ),
         f"{STR_OTHER_ID}CNPJCASCA": cls_portfolio.cnpj_casca,
