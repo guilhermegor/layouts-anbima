@@ -216,6 +216,7 @@ _PORTFOLIO = Portfolio(
     data_posicao=date(2026, 12, 3),
     patrimonio_liquido=Decimal(100),
     valor_cota=Decimal(2),
+    quantidade=Decimal(50),
     cnpj_casca=STR_SHELL,
     cnpj_classe=STR_CLASS,
     cnpj_administrador=STR_ADMINISTRATOR,

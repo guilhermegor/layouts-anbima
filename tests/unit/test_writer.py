@@ -630,6 +630,7 @@ def test_write_50_round_trips_a_managed_portfolio_owned_by_a_person() -> None:
         data_posicao=date(2026, 12, 3),
         patrimonio_liquido=Decimal("10"),
         valor_cota=Decimal("2.5"),
+        quantidade=Decimal("4"),
     )
     assert read_portfolios(write_50(cls_portfolio)) == [cls_portfolio]
 

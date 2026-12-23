@@ -57,6 +57,13 @@ class Portfolio(metaclass=TypeChecker):
         5.0 only: CNPJ of the shell fund (``CNPJCASCA``) of a statement adapted to CVM 175.
     cnpj_classe : str or None
         5.0 only: CNPJ of the fund class (``CNPJCLASSE``) of a statement adapted to CVM 175.
+    isin : str or None
+        ISIN of the fund quota the header describes: the first ``BalForAcct`` of a 5.0
+        statement, or the 4.01 fund header ``isin``. Same name as ``Quota.isin``.
+    quantidade : decimal.Decimal or None
+        Quota count of that same quota: ``AggtBal/Qty`` of the first ``BalForAcct``, or the 4.01
+        fund header ``quantidade``. Same name as ``Quota.quantidade``; it counts the header
+        quota only, not ``cotas_adicionais``. A 4.01 ``carteira`` has none.
     """
 
     versao: str
@@ -72,3 +79,5 @@ class Portfolio(metaclass=TypeChecker):
     cotas_adicionais: tuple[Quota, ...] = ()
     cnpj_casca: str | None = None
     cnpj_classe: str | None = None
+    isin: str | None = None
+    quantidade: Decimal | None = None

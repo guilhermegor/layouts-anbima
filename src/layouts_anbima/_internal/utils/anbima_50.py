@@ -41,6 +41,13 @@ register lookup of a class position is by the class CNPJ: ``CNPJCLASSE`` goes be
 
 Reading rule: the first ``BalForAcct`` is the header of the ``Portfolio``; each further one is a
 ``Quota`` in ``Portfolio.cotas_adicionais``. Two blocks that cannot be told apart are refused.
+The header block keeps what a ``Quota`` keeps: its ISIN (``FinInstrmId/ISIN``) and its quota
+count (``AggtBal/Qty``), as ``Portfolio.isin`` and ``Portfolio.quantidade``.
+
+ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, ``AggtBal`` "Quantidade Total de
+Cotas" ``[1..1]`` (printed page 21): the count of the fund, of the class (the managerial count when
+it has subclasses) or of the subclass the block describes.
+
 A statement paginated over several pages with several blocks is refused for now (#81).
 
 Header CNPJ precedence: ``CNPJ``, ``CNPJTITULAR``, ``CPFTITULAR``, ``CNPJCLASSE``,
@@ -398,6 +405,8 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
         ),
         cnpj_casca=_first_filled(tuple_portfolios, fn_get=attrgetter("cnpj_casca")),
         cnpj_classe=_first_filled(tuple_portfolios, fn_get=attrgetter("cnpj_classe")),
+        isin=_first_filled(tuple_portfolios, fn_get=attrgetter("isin")),
+        quantidade=_first_filled(tuple_portfolios, fn_get=attrgetter("quantidade")),
         posicoes=tuple(chain.from_iterable(portfolio.posicoes for portfolio in tuple_portfolios)),
     )
 
@@ -647,6 +656,8 @@ def _read_report(element_report: Element) -> Portfolio:
             element_report, str_path="AcctBaseCcyTtlAmts/TtlHldgsValOfStmt"
         ),
         valor_cota=_nav(element_header),
+        isin=_text(element_header, str_path="FinInstrmId/ISIN"),
+        quantidade=_quota_count(element_header),
         cnpj_gestor=to_cnpj(_text(element_report, str_path="AcctSvcr/PrtryId/Id")),
         cnpj_administrador=to_party_cnpj(_text(element_report, str_path="AcctOwnr/PrtryId/Id")),
         cnpj_casca=to_cnpj(dict_ids.get("CNPJCASCA")),
@@ -679,10 +690,26 @@ def _read_quota(element_header: Element) -> Quota:
         cnpj=to_cnpj(_first_id(dict_ids, tuple_keys=(*TUPLE_PORTFOLIO_CNPJ, "CNPJCLASSE"))),
         nome=_text(element_header, str_path="FinInstrmId/Desc"),
         valor_cota=_nav(element_header),
-        quantidade=to_decimal(
-            _text(element_header, str_path="AggtBal/Qty/Qty/Qty/Unit"),
-            str_field="AggtBal/Qty/Unit",
-        ),
+        quantidade=_quota_count(element_header),
+    )
+
+
+@type_checker
+def _quota_count(element_header: Element | None) -> Decimal | None:
+    """Return the quota count (``AggtBal/Qty``) of a ``BalForAcct``.
+
+    Parameters
+    ----------
+    element_header : xml.etree.ElementTree.Element or None
+        A ``BalForAcct`` element; ``None`` gives no count.
+
+    Returns
+    -------
+    decimal.Decimal or None
+        The count, or ``None`` when the block has none.
+    """
+    return to_decimal(
+        _text(element_header, str_path="AggtBal/Qty/Qty/Qty/Unit"), str_field="AggtBal/Qty/Unit"
     )
 
 
