@@ -175,7 +175,7 @@ def _read_items(element_root: Element) -> list[Item]:
 
     Returns
     -------
-    list of tuple
+    list[Item]
         ``(group key, (PgNb, LastPgInd), portfolio)`` in file order.
     """
     return [
@@ -197,7 +197,7 @@ def _read_item(element_report: Element, *, int_index: int) -> Item:
 
     Returns
     -------
-    tuple
+    Item
         ``(group key, (PgNb, LastPgInd), portfolio)``. Only a statement in a multi-page set
         with a CNPJ is grouped (by CNPJ and date); any other is alone in its group.
     """
@@ -219,7 +219,7 @@ def _group_pages(
 
     Parameters
     ----------
-    list_items : list of tuple
+    list_items : list[Item]
         Output of the item reader.
 
     Returns
@@ -261,7 +261,7 @@ def _merge_pages(list_pages: list[Page]) -> Portfolio:
 
     Parameters
     ----------
-    list_pages : list of tuple
+    list_pages : list[Page]
         ``(page, portfolio)`` pairs of one fund and date, in file order.
 
     Returns
@@ -287,7 +287,7 @@ def _check_numbers(list_pages: list[Page]) -> None:
 
     Parameters
     ----------
-    list_pages : list of tuple
+    list_pages : list[Page]
         Pages sorted by number.
 
     Raises
@@ -325,7 +325,7 @@ def _check_last(list_pages: list[Page]) -> None:
 
     Parameters
     ----------
-    list_pages : list of tuple
+    list_pages : list[Page]
         Pages sorted by number.
 
     Raises
@@ -347,7 +347,7 @@ def _merge_quotas(list_pages: list[Page]) -> tuple[Quota, ...]:
 
     Parameters
     ----------
-    list_pages : list of tuple
+    list_pages : list[Page]
         Pages in page order.
 
     Returns
@@ -380,7 +380,7 @@ def _combine(list_pages: list[Page]) -> Portfolio:
 
     Parameters
     ----------
-    list_pages : list of tuple
+    list_pages : list[Page]
         Pages in page order.
 
     Returns
