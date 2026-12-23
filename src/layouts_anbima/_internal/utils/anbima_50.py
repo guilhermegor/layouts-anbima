@@ -23,9 +23,28 @@ CVM public registry (``registro_fundo_classe.zip``, ``dados.cvm.gov.br``): a FID
 file carries two ``BalForAcct`` is registered with one class and two subclasses (senior and
 subordinated), matching the two blocks.
 
+ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, block 4 "Identificadores do Fundo e
+Carteira Administrada" (printed pages 27-28) and the ``OthrId`` section (printed page 18):
+a fund not adapted to CVM 175 is identified by ``CNPJ``, a managed portfolio by ``CNPJTITULAR``
+(or ``CPFTITULAR``), a class by ``CNPJCASCA`` (the shell fund) and ``CNPJCLASSE``, a subclass by
+the same two plus the CVM code. The 11/28/2024 revision of the manual moved both from ``Cd`` to
+``Prtry``. File names follow the same split: ``CL``/``FC`` carry the class CNPJ, ``FD`` the fund
+CNPJ (printed page 8).
+
+ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, block 2 ``AcctOwnr`` (printed pages
+14-15): "Administrador, a parte que detém legalmente o fundo ou Carteira" — the administrator, not
+the fund, so it is never a fallback for the fund CNPJ.
+
+CVM public registry (``registro_fundo_classe.zip``, ``dados.cvm.gov.br``): ``registro_classe.csv``
+keys a class by ``CNPJ_Classe`` and ``registro_fundo.csv`` its shell fund by ``CNPJ_Fundo``, so a
+register lookup of a class position is by the class CNPJ: ``CNPJCLASSE`` goes before ``CNPJCASCA``.
+
 Reading rule: the first ``BalForAcct`` is the header of the ``Portfolio``; each further one is a
 ``Quota`` in ``Portfolio.cotas_adicionais``. Two blocks that cannot be told apart are refused.
 A statement paginated over several pages with several blocks is refused for now (#81).
+
+Header CNPJ precedence: ``CNPJ``, ``CNPJTITULAR``, ``CNPJCLASSE``, ``CNPJCASCA``; none of them
+leaves ``Portfolio.cnpj`` empty. ``AcctOwnr`` fills ``cnpj_administrador`` and nothing else.
 """
 
 from __future__ import annotations
@@ -62,6 +81,7 @@ STR_POSITION_PRICE_TYPE = "MRKT"
 TUPLE_PRICE_PREFERENCE = (STR_POSITION_PRICE_TYPE, "INDC")
 TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTRATO BTC")
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
+TUPLE_ADAPTED_FUND_CNPJ = ("CNPJCLASSE", "CNPJCASCA")
 TUPLE_FALSE_BOOLEANS = ("false", "0")
 DICT_FILE_TYPES = {"POSICAOCARTEIRA": "carteira", "POSICAOFUNDO": "fundo"}
 TUPLE_REPORT_CHILDREN = (
@@ -369,6 +389,11 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
             tuple_portfolios, fn_get=attrgetter("patrimonio_liquido")
         ),
         valor_cota=_first_filled(tuple_portfolios, fn_get=attrgetter("valor_cota")),
+        cnpj_administrador=_first_filled(
+            tuple_portfolios, fn_get=attrgetter("cnpj_administrador")
+        ),
+        cnpj_casca=_first_filled(tuple_portfolios, fn_get=attrgetter("cnpj_casca")),
+        cnpj_classe=_first_filled(tuple_portfolios, fn_get=attrgetter("cnpj_classe")),
         posicoes=tuple(chain.from_iterable(portfolio.posicoes for portfolio in tuple_portfolios)),
     )
 
@@ -588,8 +613,7 @@ def _read_report(element_report: Element) -> Portfolio:
     str_arquivo = dict_ids.get("TIPOARQUIVO")
     str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
     str_cnpj = to_holder_id(
-        _first_id(dict_ids, tuple_keys=TUPLE_PORTFOLIO_CNPJ)
-        or _text(element_report, str_path="AcctOwnr/PrtryId/Id"),
+        _first_id(dict_ids, tuple_keys=(*TUPLE_PORTFOLIO_CNPJ, *TUPLE_ADAPTED_FUND_CNPJ)),
         bool_person=str_tipo == "carteira",
     )
     return Portfolio(
@@ -603,6 +627,9 @@ def _read_report(element_report: Element) -> Portfolio:
         ),
         valor_cota=_nav(element_header),
         cnpj_gestor=to_cnpj(_text(element_report, str_path="AcctSvcr/PrtryId/Id")),
+        cnpj_administrador=to_cnpj(_text(element_report, str_path="AcctOwnr/PrtryId/Id")),
+        cnpj_casca=to_cnpj(dict_ids.get("CNPJCASCA")),
+        cnpj_classe=to_cnpj(dict_ids.get("CNPJCLASSE")),
         posicoes=tuple(
             _read_position(element_balance)
             for element_balance in element_report.findall("./{*}SubAcctDtls/{*}BalForSubAcct")

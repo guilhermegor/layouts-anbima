@@ -785,7 +785,8 @@ def _account_leaves(cls_portfolio: Portfolio) -> list[tuple[str, str]]:
     Parameters
     ----------
     cls_portfolio : Portfolio
-        The portfolio, with a ``cnpj``; its ``cnpj_gestor`` becomes the account servicer.
+        The portfolio, with a ``cnpj``; its ``cnpj_administrador`` becomes the account owner
+        and its ``cnpj_gestor`` the account servicer.
 
     Returns
     -------
@@ -803,7 +804,11 @@ def _account_leaves(cls_portfolio: Portfolio) -> list[tuple[str, str]]:
         ("StmtGnlDtls/ActvtyInd", "true"),
         ("StmtGnlDtls/AudtdInd", "false"),
         ("StmtGnlDtls/SubAcctInd", "true"),
-        *_holder_leaves("AcctOwnr", str_cnpj=str_cnpj),
+        *(
+            _holder_leaves("AcctOwnr", str_cnpj=cls_portfolio.cnpj_administrador)
+            if cls_portfolio.cnpj_administrador
+            else []
+        ),
         *(
             _holder_leaves("AcctSvcr", str_cnpj=cls_portfolio.cnpj_gestor)
             if cls_portfolio.cnpj_gestor
@@ -890,7 +895,9 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
 
     A managed portfolio is flagged ``TIPOARQUIVO = POSICAOCARTEIRA`` and keyed by
     ``CNPJTITULAR``, a fund ``POSICAOFUNDO`` and ``CNPJ``, the markers the reader looks for; a
-    portfolio of unknown kind gets no ``TIPOARQUIVO``.
+    portfolio of unknown kind gets no ``TIPOARQUIVO``. ``CNPJCASCA`` and ``CNPJCLASSE`` are
+    written when set, and then ``CNPJ`` only when it is not already what the reader takes from
+    them, as the manual keeps ``CNPJ`` for funds not adapted to CVM 175.
 
     Parameters
     ----------
@@ -904,8 +911,15 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
     """
     bool_fund = cls_portfolio.tipo_carteira != "carteira"
     decimal_pl = cls_portfolio.patrimonio_liquido or Decimal(0)
+    bool_implied = bool_fund and cls_portfolio.cnpj == (
+        cls_portfolio.cnpj_classe or cls_portfolio.cnpj_casca
+    )
     return {
-        f"{STR_OTHER_ID}{'CNPJ' if bool_fund else 'CNPJTITULAR'}": cls_portfolio.cnpj,
+        f"{STR_OTHER_ID}{'CNPJ' if bool_fund else 'CNPJTITULAR'}": (
+            None if bool_implied else cls_portfolio.cnpj
+        ),
+        f"{STR_OTHER_ID}CNPJCASCA": cls_portfolio.cnpj_casca,
+        f"{STR_OTHER_ID}CNPJCLASSE": cls_portfolio.cnpj_classe,
         f"{STR_OTHER_ID}TIPOARQUIVO": DICT_FILE_TYPES_INVERSE.get(
             cls_portfolio.tipo_carteira or ""
         ),

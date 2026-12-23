@@ -86,7 +86,11 @@ Devolve o documento XML em UTF-8.
 - O cabeçalho do fundo exige `cnpj`, `patrimonio_liquido` e `valor_cota` (não nulo e diferente de
   zero); sem eles levanta `ValueError`. A quantidade de cotas do cabeçalho é o patrimônio líquido
   dividido pelo valor da cota. `cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` (vazios
-  quando ausentes); `cnpj_gestor` também vira `AcctSvcr`.
+  quando ausentes); `cnpj_administrador` também vira `AcctOwnr` (o administrador, nunca o
+  fundo; sem `cnpj_administrador` o bloco não é escrito) e `cnpj_gestor` vira `AcctSvcr`.
+  `cnpj_classe` e `cnpj_casca` viram `CNPJCLASSE` e `CNPJCASCA`; o `CNPJ` do fundo, reservado no
+  manual aos fundos não adaptados à RCVM 175, só é escrito quando difere do que a leitura já
+  tira dessas duas.
 - `lado` vira `ShrtLngInd` pelo inverso de `DICT_SIDES` (`C` é `LONG`, `V` é `SHOR`); qualquer
   outro valor levanta `ValueError`. Uma posição com `ponta_emprestimo == "doador"` (4.01 `D`) sai
   `LONG`, e `lado` só pode ser `C` ou `None` (um doador `V` levanta `ValueError`); com
@@ -117,7 +121,7 @@ os guarda. A regra de negócio que compara o somatório dos ativos com o patrim�
 o validador da ANBIMA.
 
 Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolios` devolve a mesma
-`Portfolio`, exceto `cnpj_administrador`, que a leitura não preenche.
+`Portfolio`.
 
 ---
 
@@ -126,8 +130,19 @@ Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolio
 ### `Portfolio`
 
 Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
-`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador`,
-`posicoes` (tupla de `Position`, na ordem do arquivo) e `cotas_adicionais` (tupla de `Quota`).
+`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
+`posicoes` (tupla de `Position`, na ordem do arquivo), `cotas_adicionais` (tupla de `Quota`),
+`cnpj_casca` e `cnpj_classe`.
+
+**CNPJ do cabeçalho (5.0).** O `cnpj` da `Portfolio` é o do próprio fundo, na ordem de
+precedência `CNPJ`, `CNPJTITULAR`, `CNPJCLASSE`, `CNPJCASCA` (os identificadores do primeiro
+`BalForAcct`, em `FinInstrmId/OthrId`). Num arquivo adaptado à RCVM 175 o fundo é a classe (o
+nome do arquivo `CL`/`FC` traz o CNPJ da classe, e o cadastro da CVM chaveia a classe por
+`CNPJ_Classe`), por isso `CNPJCLASSE` vem antes do fundo casca; ambos ficam também em
+`cnpj_classe` e `cnpj_casca`, `None` quando o arquivo não os traz. O `AcctOwnr` é o
+**administrador** (manual 5.0, bloco 2) e só preenche `cnpj_administrador`: ele nunca vira o
+`cnpj` do fundo. Sem nenhum identificador do fundo, `cnpj` fica `None` (e `write_50` o recusa),
+em vez de apontar para o administrador.
 
 **Vários `BalForAcct` (5.0).** O bloco `BalForAcct` é `[1..n]` no manual da ANBIMA: repete para
 informar as séries, classes ou subclasses do fundo (um FIDC não adaptado à RCVM 175 com séries
@@ -223,7 +238,8 @@ Os códigos de nível 1 tratados como derivativo: `FUTU`, `OPTN`, `SWAP` e `FWRD
 Os valores aceitos por `Position.tipo_preco` (`MRKT`, `INDC`, `OFFR`, `BIDE`), por
 `Position.ponta_emprestimo` (`doador`, `tomador`) e por `Position.lado` (`C`, `V`).
 
-Todo CNPJ (`cnpj` do portfólio e da posição, `cnpj_gestor`, `cnpj_administrador`) sai sem
+Todo CNPJ (`cnpj` do portfólio e da posição, `cnpj_gestor`, `cnpj_administrador`, `cnpj_casca`,
+`cnpj_classe`) sai sem
 máscara, nas duas versões, para que os quadros de posições se juntem por `cnpj` e `cnpj_carteira`: 14 caracteres, com o CNPJ
 alfanumérico aceito. O titular de uma `carteira` pode ser pessoa física: até 11 dígitos é lido
 como CPF e fica com 11. O CNPJ de um fundo nunca é lido como CPF. Uma soma ou diferença que
