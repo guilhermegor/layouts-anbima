@@ -126,7 +126,7 @@ Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolio
 ### `Portfolio`
 
 Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
-`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
+`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador`,
 `posicoes` (tupla de `Position`, na ordem do arquivo) e `cotas_adicionais` (tupla de `Quota`).
 
 **Vários `BalForAcct` (5.0).** O bloco `BalForAcct` é `[1..n]` no manual da ANBIMA: repete para
@@ -139,8 +139,11 @@ traz `cotas_adicionais == ()`. Dois blocos idênticos (mesmo ISIN, identificador
 distinguem e levantam `ValueError`, assim como um elemento desconhecido. `write_50` escreve um
 só bloco e `write_401` não tem onde pôr uma cota extra: ambos levantam `ValueError` para uma
 `Portfolio` com `cotas_adicionais`, em vez de descartá-las. Num arquivo paginado, as cotas extras
-de todas as páginas são unidas, sem repetição. O ISIN e a quantidade do primeiro bloco não ficam
-na `Portfolio` (ela não tem esses campos).
+de todas as páginas são unidas, sem repetição. Páginas cujo primeiro bloco difere
+levantam `ValueError`. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
+tem esses campos). Atenção: `valor_cota` é o do primeiro bloco, mas `patrimonio_liquido` cobre o
+extrato todo; dividir um pelo outro não dá a quantidade de cotas de um fundo com várias séries.
+Quem ignora `cotas_adicionais` não recebe aviso.
 
 `data_posicao` é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
 **como escrita no arquivo**, sem conversão de fuso horário: quando `StmtDtTm` (5.0) traz um

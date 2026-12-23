@@ -353,7 +353,14 @@ def _combine(tuple_portfolios: tuple[Portfolio, ...]) -> Portfolio:
     -------
     Portfolio
         The merged portfolio.
+
+    Raises
+    ------
+    ValueError
+        When the pages name different first ``BalForAcct`` blocks, which would mix quotas.
     """
+    if len({portfolio.nome for portfolio in tuple_portfolios if portfolio.nome}) > 1:
+        raise ValueError("the pages of one statement open with different BalForAcct blocks")
     return replace(
         tuple_portfolios[0],
         tipo_carteira=_first_filled(tuple_portfolios, fn_get=attrgetter("tipo_carteira")),

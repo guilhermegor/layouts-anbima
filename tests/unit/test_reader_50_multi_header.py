@@ -159,3 +159,13 @@ def test_read_50_extra_quota_cnpj_falls_back_to_the_class_cnpj() -> None:
     str_class = STR_SENIOR.replace("<doc:Prtry>CNPJ<", "<doc:Prtry>CNPJCLASSE<")
     str_xml = _two_blocks().replace(STR_SENIOR, str_class)
     assert read_portfolios(str_xml.encode())[0].cotas_adicionais[0].cnpj == "99888777000166"
+
+
+def test_read_50_pages_opening_with_different_blocks_are_refused() -> None:
+    """Pages of one statement whose first BalForAcct differ would mix quotas."""
+    str_xml = PATH_PAGED.read_text(encoding="utf-8")
+    str_name = "FUNDO SINTETICO PAGINADO"
+    int_cut = str_xml.rindex(str_name)
+    str_other = str_xml[:int_cut] + "OUTRO FUNDO" + str_xml[int_cut + len(str_name) :]
+    with pytest.raises(ValueError, match="different BalForAcct"):
+        read_portfolios(str_other.encode())
