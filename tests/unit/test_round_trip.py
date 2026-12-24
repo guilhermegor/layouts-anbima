@@ -217,6 +217,8 @@ def _portfolio_of(*, is_fund: bool) -> st.SearchStrategy[Portfolio]:
         valor_cota=_opt(_DECIMALS_401, drawn=is_fund),
         cnpj_gestor=_opt(_CNPJ),
         cnpj_administrador=_opt(_CNPJ, drawn=is_fund),
+        isin=_opt(_ISIN, drawn=is_fund),
+        quantidade=_opt(_DECIMALS_401, drawn=is_fund),
         posicoes=st.lists(_POSITIONS_401, max_size=8).map(tuple),
     )
 
@@ -303,6 +305,8 @@ def _portfolio_50_of(*, is_fund: bool) -> st.SearchStrategy[Portfolio]:
         cnpj_administrador=_opt(_CNPJ),
         cnpj_casca=_opt(_CNPJ, drawn=is_fund),
         cnpj_classe=_opt(_CNPJ, drawn=is_fund),
+        isin=_opt(_ISIN),
+        quantidade=_DECIMALS,
         posicoes=st.lists(_POSITIONS_50, max_size=8).map(tuple),
     )
 

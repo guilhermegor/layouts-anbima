@@ -64,7 +64,7 @@ traz o campo (limpe `campos` ou o campo para escrever o valor novo); os campos n
 `campos` não traz, pelo mesmo mapeamento `DICT_BLOCKS` que a leitura usa. `Decimal` sai em
 notação posicional (sem expoente; `NaN`/infinito levantam `ValueError`) e datas como `YYYYMMDD`. Devolve o documento XML em UTF-8.
 A ordem dos elementos é a do `campos` e o `header` traz só
-os campos do modelo: o arquivo é lido por esta biblioteca, mas ainda não é garantido válido
+os campos do modelo (de um `fundo`, também `isin` e `quantidade`): o arquivo é lido por esta biblioteca, mas ainda não é garantido válido
 pelo XSD 4.01 (#7).
 
 Levanta `ValueError` quando `tipo_carteira` não é `fundo` nem `carteira`, ou quando o `bloco` de
@@ -85,8 +85,9 @@ Escreve uma carteira como arquivo de posição ANBIMA 5.0, no layout que o valid
 Devolve o documento XML em UTF-8.
 
 - O cabeçalho do fundo exige `cnpj`, `patrimonio_liquido` e `valor_cota` (não nulo e diferente de
-  zero); sem eles levanta `ValueError`. A quantidade de cotas do cabeçalho é o patrimônio líquido
-  dividido pelo valor da cota. `cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` (vazios
+  zero); sem eles levanta `ValueError`. A quantidade de cotas do cabeçalho (`AggtBal/Qty`) é
+  `quantidade`, e o patrimônio líquido dividido pelo valor da cota quando `quantidade` é `None`;
+  `isin` vira o `FinInstrmId/ISIN` do cabeçalho. `cnpj_administrador` e `cnpj_gestor` viram `Fr` e `To` (vazios
   quando ausentes); `cnpj_administrador` também vira `AcctOwnr` (o administrador, nunca o
   fundo; sem `cnpj_administrador` o bloco não é escrito) e `cnpj_gestor` vira `AcctSvcr`.
   `cnpj_classe` e `cnpj_casca` viram `CNPJCLASSE` e `CNPJCASCA`; o `CNPJ` do fundo, reservado no
@@ -134,7 +135,7 @@ devolve a mesma `Portfolio`.
 Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
 `data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador`,
 `posicoes` (tupla de `Position`, na ordem do arquivo), `cotas_adicionais` (tupla de `Quota`),
-`cnpj_casca` e `cnpj_classe`.
+`cnpj_casca`, `cnpj_classe`, `isin` e `quantidade`.
 
 **CNPJ do cabeçalho (5.0).** O `cnpj` da `Portfolio` é o do próprio fundo, na ordem de
 precedência `CNPJ`, `CNPJTITULAR`, `CPFTITULAR` (o titular pessoa física de uma `carteira`),
@@ -169,10 +170,16 @@ desconhecido entre os filhos do extrato ou de um `SubAcctDtls` também. `write_5
 só bloco e `write_401` não tem onde pôr uma cota extra: ambos levantam `ValueError` para uma
 `Portfolio` com `cotas_adicionais`, em vez de descartá-las. Um extrato paginado
 (mais de uma página) com vários `BalForAcct` em alguma página ainda não é suportado e levanta
-`ValueError` (veja #81); com um bloco por página, junta como antes. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
-tem esses campos). Atenção: `valor_cota` é o do primeiro bloco, mas `patrimonio_liquido` cobre o
-extrato todo; dividir um pelo outro não dá a quantidade de cotas de um fundo com várias séries.
-Quem ignora `cotas_adicionais` não recebe aviso.
+`ValueError` (veja #81); com um bloco por página, junta como antes. O ISIN e a quantidade de
+cotas do primeiro bloco ficam em `isin` e `quantidade` da `Portfolio` (os mesmos nomes de
+`Quota`), ao lado de `valor_cota`. Atenção: `patrimonio_liquido` cobre o extrato todo, então
+dividi-lo por `valor_cota` não dá a `quantidade` de um fundo com várias séries; use
+`quantidade`. Quem ignora `cotas_adicionais` não recebe aviso.
+
+`isin` e `quantidade` são da cota do cabeçalho: na 5.0, o `FinInstrmId/ISIN` e o `AggtBal/Qty` do
+primeiro `BalForAcct` (a quantidade de cotas do fundo, da classe ou da subclasse que o bloco
+descreve; `None` quando o bloco não os traz); na 4.01, o `isin` e a `quantidade` do `header` de um
+`fundo` (a `carteira` não tem). Num arquivo 5.0 paginado, vêm da primeira página que os traz.
 
 `data_posicao` é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
 **como escrita no arquivo**, sem conversão de fuso horário: quando `StmtDtTm` (5.0) traz um

@@ -872,7 +872,7 @@ def _write_subaccounts(element_report: Element, *, cls_portfolio: Portfolio) -> 
 
 @type_checker
 def _fund_quota_count(cls_portfolio: Portfolio) -> Decimal:
-    """Return the quota count of the fund header: the net asset value over the quota value.
+    """Return the quota count of the header: ``quantidade``, else the NAV over the quota value.
 
     Parameters
     ----------
@@ -882,8 +882,11 @@ def _fund_quota_count(cls_portfolio: Portfolio) -> Decimal:
     Returns
     -------
     decimal.Decimal
-        The count, as exact as the context precision allows.
+        ``quantidade`` when set; otherwise the net asset value over the quota value, as exact as
+        the context precision allows.
     """
+    if cls_portfolio.quantidade is not None:
+        return cls_portfolio.quantidade
     return (cls_portfolio.patrimonio_liquido or Decimal(0)) / (
         cls_portfolio.valor_cota or Decimal(1)
     )
@@ -927,6 +930,7 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
         f"{STR_OTHER_ID}TIPOARQUIVO": DICT_FILE_TYPES_INVERSE.get(
             cls_portfolio.tipo_carteira or ""
         ),
+        "FinInstrmId/ISIN": cls_portfolio.isin,
         "FinInstrmId/Desc": cls_portfolio.nome,
         "AggtBal/ShrtLngInd": "LONG",
         "AggtBal/Qty/Qty/Qty/Unit": _amount_text(_fund_quota_count(cls_portfolio)),

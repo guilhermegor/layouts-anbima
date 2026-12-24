@@ -27,7 +27,7 @@ administradas; não é uma obrigação regulatória enviada a um órgão.
 <!-- slug: features -->
 ## Funcionalidades
 
-- Lê o arquivo de posição 4.01 e 5.0 num modelo único (`Portfolio` e `Position`); uma 5.0 com várias séries, classes ou subclasses (`BalForAcct`) traz as extras em `Portfolio.cotas_adicionais`. O `cnpj` de uma 5.0 é o do fundo (`CNPJ`, `CNPJTITULAR`, `CPFTITULAR`, `CNPJCLASSE` ou `CNPJCASCA`), nunca o do administrador, que vai para `cnpj_administrador`.
+- Lê o arquivo de posição 4.01 e 5.0 num modelo único (`Portfolio` e `Position`); uma 5.0 com várias séries, classes ou subclasses (`BalForAcct`) traz as extras em `Portfolio.cotas_adicionais`. O `cnpj` de uma 5.0 é o do fundo (`CNPJ`, `CNPJTITULAR`, `CPFTITULAR`, `CNPJCLASSE` ou `CNPJCASCA`), nunca o do administrador, que vai para `cnpj_administrador`. O ISIN e a quantidade de cotas do primeiro bloco (5.0) ou do `header` do fundo (4.01) ficam em `Portfolio.isin` e `Portfolio.quantidade`, como em `Quota`.
 - Entrega as posições num `DataFrame` do pandas, uma linha por posição.
 - Normaliza o preço (`tipo_preco`: `MRKT`, `INDC`, `OFFR`, `BIDE`) e o lado (`lado`: `C` ou `V`) nas duas versões.
 - Escreve uma `Portfolio` como arquivo 4.01 (`write_401`) ou 5.0 (`write_50`).

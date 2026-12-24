@@ -5,6 +5,10 @@ Blocks with no ANBIMA level-1 code of their own (``participacoes``, ``fidc``) ma
 References
 ----------
 ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, and the ``sPosicao_401.xsd`` XSD.
+
+ANBIMA, *Manual de Preenchimento — Arquivo de Posição 4.01*, "Seção Header (Fundo)": ``isin`` is
+the fund ISIN and ``quantidade`` the "estoque de cotas na Data Posição", read into
+``Portfolio.isin`` and ``Portfolio.quantidade``; only the fund header carries them.
 """
 
 from __future__ import annotations
@@ -260,6 +264,8 @@ def _read_portfolio(element_portfolio: Element) -> Portfolio:
         valor_cota=to_decimal(dict_header.get("valorcota"), str_field="valorcota"),
         cnpj_gestor=to_cnpj(dict_header.get("cnpjgestor")),
         cnpj_administrador=to_cnpj(dict_header.get("cnpjadm")),
+        isin=to_text(dict_header.get("isin")),
+        quantidade=to_decimal(dict_header.get("quantidade"), str_field="quantidade"),
         posicoes=tuple(
             _read_position(element_block)
             for element_block in element_portfolio
@@ -862,11 +868,13 @@ def _header_fields_of(cls_portfolio: Portfolio) -> dict[str, str]:
     Returns
     -------
     dict[str, str]
-        Filled header fields; only funds carry the quota value and the administrator.
+        Filled header fields; only funds carry the ISIN, quota value, quota count and
+        administrator.
     """
     is_fund = cls_portfolio.tipo_carteira == "fundo"
     return _text_fields(
         {
+            "isin": cls_portfolio.isin if is_fund else None,
             "cnpj" if is_fund else "cnpjcpf": cls_portfolio.cnpj,
             "nome": cls_portfolio.nome,
             "dtposicao": cls_portfolio.data_posicao,
@@ -874,6 +882,7 @@ def _header_fields_of(cls_portfolio: Portfolio) -> dict[str, str]:
             "cnpjgestor": cls_portfolio.cnpj_gestor,
             "cnpjadm": cls_portfolio.cnpj_administrador if is_fund else None,
             "valorcota": cls_portfolio.valor_cota if is_fund else None,
+            "quantidade": cls_portfolio.quantidade if is_fund else None,
         }
     )
 
