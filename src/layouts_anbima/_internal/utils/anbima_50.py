@@ -9,6 +9,23 @@ References
 ----------
 ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, and the XSDs
 ``semt.003.001.04.xsd``, ``head.001.001.01.xsd`` and ``SchemaBalanceForSubAccountBrazil.xsd``.
+
+ANBIMA, *Manual de Preenchimento — Arquivo de Posição 5.0*, block 4 (``BalForAcct``, ``[1..n]``,
+"Detalhes do Classe, Subclasse ou Carteira Administrada"), printed pages 16 and 27-29: the block
+repeats to inform the classes, series and quotas of a fund, "Fundos FIDC com múltiplas series
+(Não adaptados) [1..n]" among them; a class with two subclasses sends three. The assets
+(``SubAcctDtls``) and the net asset value (``AcctBaseCcyTtlAmts``) occur once per statement.
+
+ANBIMA, *Perguntas e Respostas — Arquivo de Posição 5.0*, question 12: a class with subclasses
+reports the subclasses' quotas, and the class quota value is only managerial.
+
+CVM public registry (``registro_fundo_classe.zip``, ``dados.cvm.gov.br``): a FIDC whose position
+file carries two ``BalForAcct`` is registered with one class and two subclasses (senior and
+subordinated), matching the two blocks.
+
+Reading rule: the first ``BalForAcct`` is the header of the ``Portfolio``; each further one is a
+``Quota`` in ``Portfolio.cotas_adicionais``. Two blocks that cannot be told apart are refused.
+A statement paginated over several pages with several blocks is refused for now (#81).
 """
 
 from __future__ import annotations
@@ -34,6 +51,7 @@ from layouts_anbima._internal.utils.anbima_values import (
 from layouts_anbima._internal.utils.typing import type_checker
 from layouts_anbima.portfolio import Portfolio
 from layouts_anbima.position import Position
+from layouts_anbima.quota import Quota
 
 
 T = TypeVar("T")
@@ -116,11 +134,12 @@ def read_50(element_root: Element) -> list[Portfolio]:
     Raises
     ------
     ValueError
-        When the pages of a fund are not 1..n or its last page is not flagged ``LastPgInd``.
+        When the pages of a fund are not 1..n or its last page is not flagged ``LastPgInd``, or
+        two of its pages name different ISINs on their first ``BalForAcct``.
     """
-    return [
-        _merge_pages(list_pages) for list_pages in _group_pages(_read_items(element_root)).values()
-    ]
+    list_items = _read_items(element_root)
+    _check_first_isins(list_items, list_reports=_reports(element_root))
+    return [_merge_pages(list_pages) for list_pages in _group_pages(list_items).values()]
 
 
 @type_checker
@@ -181,7 +200,7 @@ def _read_item(
     -------
     tuple
         ``(group key, (PgNb, LastPgInd), portfolio)``. Only a statement in a multi-page set
-        with a CNPJ is grouped (by CNPJ and date); any other is alone in its group.
+        with a CNPJ is grouped (by CNPJ and date); any other is alone.
     """
     tuple_page = _page(element_report)
     portfolio = _read_report(element_report)
@@ -255,8 +274,13 @@ def _merge_pages(list_pages: list[tuple[tuple[int, bool | None], Portfolio]]) ->
     Raises
     ------
     ValueError
-        When the page numbers are not 1..n or only the last page is not flagged ``LastPgInd``.
+        When the page numbers are not 1..n or only the last page is not flagged ``LastPgInd``,
+        or a page has more than one ``BalForAcct``.
     """
+    if len(list_pages) > 1 and any(portfolio.cotas_adicionais for _, portfolio in list_pages):
+        raise ValueError(
+            "paged 5.0 statements with several BalForAcct blocks are not supported yet (see #81)"
+        )
     list_sorted = sorted(list_pages, key=lambda tuple_item: tuple_item[0][0])
     _check_numbers(list_sorted)
     _check_last(list_sorted)
@@ -558,7 +582,8 @@ def _read_report(element_report: Element) -> Portfolio:
     dt_posicao = to_date(str_data, str_field="StmtDtTm")
     if dt_posicao is None:
         raise ValueError(f"<{STR_REPORT_TAG}> has no StmtGnlDtls/StmtDtTm")
-    element_header = _find(element_report, str_path="BalForAcct")
+    list_headers = element_report.findall("./{*}BalForAcct")
+    element_header = list_headers[0] if list_headers else None
     dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
     str_arquivo = dict_ids.get("TIPOARQUIVO")
     str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
@@ -581,6 +606,34 @@ def _read_report(element_report: Element) -> Portfolio:
         posicoes=tuple(
             _read_position(element_balance)
             for element_balance in element_report.findall("./{*}SubAcctDtls/{*}BalForSubAcct")
+        ),
+        cotas_adicionais=tuple(_read_quota(element_extra) for element_extra in list_headers[1:]),
+    )
+
+
+@type_checker
+def _read_quota(element_header: Element) -> Quota:
+    """Read an extra ``BalForAcct`` (after the first) as a quota series, class or subclass.
+
+    Parameters
+    ----------
+    element_header : xml.etree.ElementTree.Element
+        A ``BalForAcct`` element.
+
+    Returns
+    -------
+    Quota
+        Its ISIN, CNPJ, name, quota value and quota count.
+    """
+    dict_ids = _other_ids(_find(element_header, str_path="FinInstrmId"))
+    return Quota(
+        isin=_text(element_header, str_path="FinInstrmId/ISIN"),
+        cnpj=to_cnpj(_first_id(dict_ids, tuple_keys=(*TUPLE_PORTFOLIO_CNPJ, "CNPJCLASSE"))),
+        nome=_text(element_header, str_path="FinInstrmId/Desc"),
+        valor_cota=_nav(element_header),
+        quantidade=to_decimal(
+            _text(element_header, str_path="AggtBal/Qty/Qty/Qty/Unit"),
+            str_field="AggtBal/Qty/Unit",
         ),
     )
 
@@ -642,8 +695,8 @@ def _check_structure(element_report: Element) -> None:
     Raises
     ------
     ValueError
-        When a child of the statement or of a ``SubAcctDtls`` is not a known element, or the
-        statement has more than one ``BalForAcct``.
+        When a child of the statement or of a ``SubAcctDtls`` is not a known element, or two
+        ``BalForAcct`` blocks cannot be told apart.
     """
     list_unknown = _unknown_children(element_report, tuple_known=TUPLE_REPORT_CHILDREN)
     list_unknown += _unknown_in_sub_accounts(element_report)
@@ -652,12 +705,68 @@ def _check_structure(element_report: Element) -> None:
             f"unknown 5.0 element(s) {', '.join(f'<{str_tag}>' for str_tag in list_unknown)}"
             f" under <{STR_REPORT_TAG}>"
         )
-    _check_single_header(element_report)
+    _check_distinct_headers(element_report)
 
 
 @type_checker
-def _check_single_header(element_report: Element) -> None:
-    """Require at most one ``BalForAcct``, since only the first is read.
+def _check_first_isins(
+    list_items: list[tuple[object, tuple[int, bool | None], Portfolio]],
+    *,
+    list_reports: list[Element],
+) -> None:
+    """Refuse pages of one statement whose first ``BalForAcct`` name different ISINs.
+
+    A page with no ISIN is accepted, as the pages of a fund may not all repeat it.
+
+    Parameters
+    ----------
+    list_items : list of tuple
+        Output of the item reader, one per statement.
+    list_reports : list of xml.etree.ElementTree.Element
+        The statements, in the same order.
+
+    Raises
+    ------
+    ValueError
+        When two pages of one group carry different non-empty first ISINs.
+    """
+    set_pairs = {
+        (tuple_item[0], str_isin)
+        for tuple_item, element_report in zip(list_items, list_reports, strict=True)
+        if (str_isin := _text(element_report.find("./{*}BalForAcct"), str_path="FinInstrmId/ISIN"))
+    }
+    list_keys = [obj_key for obj_key, _ in set_pairs]
+    if len(list_keys) != len(set(list_keys)):
+        raise ValueError("pages of one statement name different ISINs on their first BalForAcct")
+
+
+@type_checker
+def _block_identity(
+    element_header: Element | None,
+) -> tuple[str | None, tuple[tuple[str, str], ...], str | None]:
+    """Return what tells a ``BalForAcct`` apart: its ISIN and sorted ids, else its name.
+
+    Parameters
+    ----------
+    element_header : xml.etree.ElementTree.Element or None
+        A ``BalForAcct`` element.
+
+    Returns
+    -------
+    tuple
+        ``(ISIN, sorted OthrId pairs, name)``; the name only when the block has neither an
+        ISIN nor an id, so a spacing or truncation difference in ``Desc`` is harmless.
+        The pairs hold non-empty strings only, so they always sort.
+    """
+    str_isin = _text(element_header, str_path="FinInstrmId/ISIN")
+    tuple_pairs = tuple(sorted(_other_id_pairs(_find(element_header, str_path="FinInstrmId"))))
+    str_name = _text(element_header, str_path="FinInstrmId/Desc")
+    return str_isin, tuple_pairs, None if str_isin or tuple_pairs else str_name
+
+
+@type_checker
+def _check_distinct_headers(element_report: Element) -> None:
+    """Require the ``BalForAcct`` blocks of a statement to differ in ISIN, ids or name.
 
     Parameters
     ----------
@@ -667,10 +776,15 @@ def _check_single_header(element_report: Element) -> None:
     Raises
     ------
     ValueError
-        When the statement has more than one ``BalForAcct``.
+        When two ``BalForAcct`` blocks carry the same ISIN and identifiers (or the same name,
+        when they have neither).
     """
-    if len(element_report.findall("./{*}BalForAcct")) > 1:
-        raise ValueError(f"<{STR_REPORT_TAG}> has more than one BalForAcct")
+    list_keys = [
+        _block_identity(element_header)
+        for element_header in element_report.findall("./{*}BalForAcct")
+    ]
+    if len(set(list_keys)) != len(list_keys):
+        raise ValueError(f"<{STR_REPORT_TAG}> has BalForAcct blocks that cannot be told apart")
 
 
 @type_checker

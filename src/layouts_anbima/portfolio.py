@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from layouts_anbima._internal.utils.typing import TypeChecker
 from layouts_anbima.position import Position
+from layouts_anbima.quota import Quota
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,10 @@ class Portfolio(metaclass=TypeChecker):
         Administrator's CNPJ, when the layout carries it.
     posicoes : tuple of Position
         Positions in file order.
+    cotas_adicionais : tuple of Quota
+        5.0 only: every ``BalForAcct`` after the first (the first fills the header above), in
+        file order: the other series, classes or subclasses of the fund. Empty for a statement
+        with one block and for 4.01. ``write_50`` refuses a portfolio that has any.
     """
 
     versao: str
@@ -57,3 +62,4 @@ class Portfolio(metaclass=TypeChecker):
     cnpj_gestor: str | None = None
     cnpj_administrador: str | None = None
     posicoes: tuple[Position, ...] = ()
+    cotas_adicionais: tuple[Quota, ...] = ()

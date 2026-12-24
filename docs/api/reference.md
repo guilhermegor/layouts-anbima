@@ -126,8 +126,25 @@ Para uma `Portfolio` lida de um arquivo 5.0, ler o resultado com `read_portfolio
 ### `Portfolio`
 
 Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
-`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
-`posicoes` (tupla de `Position`, na ordem do arquivo).
+`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador`,
+`posicoes` (tupla de `Position`, na ordem do arquivo) e `cotas_adicionais` (tupla de `Quota`).
+
+**Vários `BalForAcct` (5.0).** O bloco `BalForAcct` é `[1..n]` no manual da ANBIMA: repete para
+informar as séries, classes ou subclasses do fundo (um FIDC não adaptado à RCVM 175 com séries
+sênior e subordinada, ou uma classe com duas subclasses, manda um bloco por cota). Os ativos
+(`SubAcctDtls`) e o patrimônio líquido aparecem uma vez por extrato. O **primeiro** bloco preenche
+o cabeçalho da `Portfolio`, como sempre; cada bloco seguinte vira uma `Quota` em
+`cotas_adicionais`, na ordem do arquivo. Um extrato de um só bloco, e qualquer arquivo 4.01,
+traz `cotas_adicionais == ()`. Dois blocos com o mesmo ISIN e os mesmos identificadores (ou o mesmo
+nome, se não tiverem nenhum dos dois) não se distinguem e levantam `ValueError`; um elemento
+desconhecido entre os filhos do extrato ou de um `SubAcctDtls` também. `write_50` escreve um
+só bloco e `write_401` não tem onde pôr uma cota extra: ambos levantam `ValueError` para uma
+`Portfolio` com `cotas_adicionais`, em vez de descartá-las. Um extrato paginado
+(mais de uma página) com vários `BalForAcct` em alguma página ainda não é suportado e levanta
+`ValueError` (veja #81); com um bloco por página, junta como antes. O ISIN e a quantidade do primeiro bloco não ficam na `Portfolio` (ela não
+tem esses campos). Atenção: `valor_cota` é o do primeiro bloco, mas `patrimonio_liquido` cobre o
+extrato todo; dividir um pelo outro não dá a quantidade de cotas de um fundo com várias séries.
+Quem ignora `cotas_adicionais` não recebe aviso.
 
 `data_posicao` é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
 **como escrita no arquivo**, sem conversão de fuso horário: quando `StmtDtTm` (5.0) traz um
@@ -136,6 +153,12 @@ próprio arquivo declara. Converter para UTC moveria `2026-12-14T22:00:00-03:00`
 converter para um fuso fixo assumiria um fuso que o pacote não tem motivo para supor. Consequência:
 um arquivo que escreve o horário em UTC (`Z`) a partir das 21h de Brasília é lido como o dia
 seguinte, porque essa é a data que ele escreveu.
+
+### `Quota`
+
+Um bloco `BalForAcct` além do primeiro, numa 5.0: `isin`, `cnpj` (o que o bloco declara, em
+dígitos; não é conferido com o cadastro da CVM), `nome`, `valor_cota` (`PricDtls` `NAVL`) e
+`quantidade` (`AggtBal`). Todos podem ser `None`.
 
 ### `Position`
 

@@ -207,21 +207,19 @@ def test_exposicao_50_other_classes_equal_valor() -> None:
     assert cls_quota.exposicao == cls_quota.valor == Decimal("201.00")
 
 
-def test_read_50_second_balforacct_is_refused() -> None:
-    """A statement with two ``BalForAcct`` sections raises: the model holds one fund per statement.
+def test_read_50_duplicated_balforacct_is_refused() -> None:
+    """A statement whose two ``BalForAcct`` blocks are identical raises: they cannot be told apart.
 
-    Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, section 5 (a class
-    with two subclasses sends three ``BalForAcct``: class, subclass A, subclass B) and
-    section 6 (assets live under ``SubAcctDtls``); ``semt.003.001.04_BR.xsd`` allows
-    ``BalForAcct`` ``maxOccurs="unbounded"``; Galgo's application guide (PA.0072) rejects more
-    than one. The manual allows it, but ``Portfolio`` has no class/subclass
-    structure, so refusing beats silently reading only the first header.
+    Source: ANBIMA, *Manual de Preenchimento - Arquivo de Posicao 5.0*, block 4 (``BalForAcct``
+    is ``[1..n]``: distinct series, classes or subclasses). A block repeated verbatim is not
+    one of those, so refusing beats reading it twice or dropping it. Distinct blocks are read
+    into ``Portfolio.cotas_adicionais`` (see ``test_reader_50_multi_header.py``).
     """
     bytes_xml = PATH_50.read_bytes()
     int_start = bytes_xml.index(b"<doc:BalForAcct>")
     int_end = bytes_xml.index(b"</doc:BalForAcct>") + len(b"</doc:BalForAcct>")
     bytes_two = bytes_xml[:int_end] + bytes_xml[int_start:int_end] + bytes_xml[int_end:]
-    with pytest.raises(ValueError, match="more than one BalForAcct"):
+    with pytest.raises(ValueError, match="BalForAcct blocks that cannot be told apart"):
         read_portfolios(bytes_two)
 
 
