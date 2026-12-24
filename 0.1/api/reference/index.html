@@ -762,6 +762,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#quota" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quota
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#position" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1219,6 +1230,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#quota" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quota
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#position" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1382,10 +1404,11 @@ traz o campo (limpe <code>campos</code> ou o campo para escrever o valor novo); 
 <code>campos</code> não traz, pelo mesmo mapeamento <code>DICT_BLOCKS</code> que a leitura usa. <code>Decimal</code> sai em
 notação posicional (sem expoente; <code>NaN</code>/infinito levantam <code>ValueError</code>) e datas como <code>YYYYMMDD</code>. Devolve o documento XML em UTF-8.
 A ordem dos elementos é a do <code>campos</code> e o <code>header</code> traz só
-os campos do modelo: o arquivo é lido por esta biblioteca, mas ainda não é garantido válido
+os campos do modelo (de um <code>fundo</code>, também <code>isin</code> e <code>quantidade</code>): o arquivo é lido por esta biblioteca, mas ainda não é garantido válido
 pelo XSD 4.01 (#7).</p>
 <p>Levanta <code>ValueError</code> quando <code>tipo_carteira</code> não é <code>fundo</code> nem <code>carteira</code>, ou quando o <code>bloco</code> de
-uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0).</p>
+uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0). Os campos que a
+4.01 não tem (<code>cnpj_classe</code> e <code>cnpj_casca</code>, da RCVM 175) não são escritos, sem aviso.</p>
 <p>Para uma <code>Portfolio</code> lida de um arquivo 4.01, ler o resultado com <code>read_portfolios</code> devolve a
 mesma <code>Portfolio</code>. Uma posição montada só com campos normalizados volta com <code>campos</code> preenchido, e
 um <code>codigo</code> de vários campos (<code>ativo</code> + <code>serie</code>) só é escrito pelo <code>campos</code>. O cabeçalho escrito traz só
@@ -1398,9 +1421,14 @@ os campos que o modelo guarda (nome do administrador, custodiante etc. não volt
 Devolve o documento XML em UTF-8.</p>
 <ul>
 <li>O cabeçalho do fundo exige <code>cnpj</code>, <code>patrimonio_liquido</code> e <code>valor_cota</code> (não nulo e diferente de
-  zero); sem eles levanta <code>ValueError</code>. A quantidade de cotas do cabeçalho é o patrimônio líquido
-  dividido pelo valor da cota. <code>cnpj_administrador</code> e <code>cnpj_gestor</code> viram <code>Fr</code> e <code>To</code> (vazios
-  quando ausentes); <code>cnpj_gestor</code> também vira <code>AcctSvcr</code>.</li>
+  zero); sem eles levanta <code>ValueError</code>. A quantidade de cotas do cabeçalho (<code>AggtBal/Qty</code>) é
+  <code>quantidade</code>, e o patrimônio líquido dividido pelo valor da cota quando <code>quantidade</code> é <code>None</code>;
+  <code>isin</code> vira o <code>FinInstrmId/ISIN</code> do cabeçalho. <code>cnpj_administrador</code> e <code>cnpj_gestor</code> viram <code>Fr</code> e <code>To</code> (vazios
+  quando ausentes); <code>cnpj_administrador</code> também vira <code>AcctOwnr</code> (o administrador, nunca o
+  fundo; sem <code>cnpj_administrador</code> o bloco não é escrito) e <code>cnpj_gestor</code> vira <code>AcctSvcr</code>.
+  <code>cnpj_classe</code> e <code>cnpj_casca</code> viram <code>CNPJCLASSE</code> e <code>CNPJCASCA</code>; o <code>CNPJ</code> do fundo, reservado no
+  manual aos fundos não adaptados à RCVM 175, só é escrito quando difere do que a leitura já
+  tira dessas duas.</li>
 <li><code>lado</code> vira <code>ShrtLngInd</code> pelo inverso de <code>DICT_SIDES</code> (<code>C</code> é <code>LONG</code>, <code>V</code> é <code>SHOR</code>); qualquer
   outro valor levanta <code>ValueError</code>. Uma posição com <code>ponta_emprestimo == "doador"</code> (4.01 <code>D</code>) sai
   <code>LONG</code>, e <code>lado</code> só pode ser <code>C</code> ou <code>None</code> (um doador <code>V</code> levanta <code>ValueError</code>); com
@@ -1429,14 +1457,56 @@ Devolve o documento XML em UTF-8.</p>
 os dados da custódia de cada <code>SubAcctDtls</code> (<code>SfkpgAcct</code>) são os do próprio fundo, pois o modelo não
 os guarda. A regra de negócio que compara o somatório dos ativos com o patrimônio líquido fica com
 o validador da ANBIMA.</p>
-<p>Para uma <code>Portfolio</code> lida de um arquivo 5.0, ler o resultado com <code>read_portfolios</code> devolve a mesma
-<code>Portfolio</code>, exceto <code>cnpj_administrador</code>, que a leitura não preenche.</p>
+<p>Para uma <code>Portfolio</code> lida de um arquivo 5.0 com um só <code>BalForAcct</code>, com <code>cnpj</code>, <code>patrimonio_liquido</code>
+e <code>valor_cota</code> (sem eles <code>write_50</code> levanta <code>ValueError</code>), ler o resultado com <code>read_portfolios</code>
+devolve a mesma <code>Portfolio</code>.</p>
 <hr />
 <h2 id="modelo">Modelo<a class="headerlink" href="#modelo" title="Permanent link">&para;</a></h2>
 <h3 id="portfolio"><code>Portfolio</code><a class="headerlink" href="#portfolio" title="Permanent link">&para;</a></h3>
 <p>Um fundo ou carteira administrada numa data: <code>versao</code>, <code>tipo_carteira</code>, <code>cnpj</code>, <code>nome</code>,
-<code>data_posicao</code>, <code>patrimonio_liquido</code>, <code>valor_cota</code>, <code>cnpj_gestor</code>, <code>cnpj_administrador</code> e
-<code>posicoes</code> (tupla de <code>Position</code>, na ordem do arquivo).</p>
+<code>data_posicao</code>, <code>patrimonio_liquido</code>, <code>valor_cota</code>, <code>cnpj_gestor</code>, <code>cnpj_administrador</code>,
+<code>posicoes</code> (tupla de <code>Position</code>, na ordem do arquivo), <code>cotas_adicionais</code> (tupla de <code>Quota</code>),
+<code>cnpj_casca</code>, <code>cnpj_classe</code>, <code>isin</code> e <code>quantidade</code>.</p>
+<p><strong>CNPJ do cabeçalho (5.0).</strong> O <code>cnpj</code> da <code>Portfolio</code> é o do próprio fundo, na ordem de
+precedência <code>CNPJ</code>, <code>CNPJTITULAR</code>, <code>CPFTITULAR</code> (o titular pessoa física de uma <code>carteira</code>),
+<code>CNPJCLASSE</code>, <code>CNPJCASCA</code> (os identificadores do primeiro
+<code>BalForAcct</code>, em <code>FinInstrmId/OthrId</code>). Num arquivo adaptado à RCVM 175 o fundo é a classe (o
+nome do arquivo <code>CL</code>/<code>FC</code> traz o CNPJ da classe, e o cadastro da CVM chaveia a classe por
+<code>CNPJ_Classe</code>), por isso <code>CNPJCLASSE</code> vem antes do fundo casca; ambos ficam também em
+<code>cnpj_classe</code> e <code>cnpj_casca</code>, <code>None</code> quando o arquivo não os traz. O <code>AcctOwnr</code> é o
+<strong>administrador</strong> (manual 5.0, bloco 2) e só preenche <code>cnpj_administrador</code>: ele nunca vira o
+<code>cnpj</code> do fundo. Sem nenhum identificador do fundo, <code>cnpj</code> fica <code>None</code> (e <code>write_50</code> o recusa),
+em vez de apontar para o administrador.</p>
+<p>Mudança de comportamento: antes, a leitura 5.0 usava o <code>AcctOwnr</code> como <code>cnpj</code> quando o primeiro
+bloco não trazia <code>CNPJ</code> nem <code>CNPJTITULAR</code>, e não preenchia <code>cnpj_administrador</code>. Agora um arquivo
+que identifica o fundo só pelo <code>AcctOwnr</code> lê <code>cnpj=None</code>, com o valor em <code>cnpj_administrador</code>. Os
+arquivos de versões anteriores de <code>write_50</code> escreviam o CNPJ do fundo no <code>AcctOwnr</code> (e também no
+<code>OthrId</code>): o <code>cnpj</code> deles não muda, mas o <code>cnpj_administrador</code> lido deles é o do próprio fundo.
+Agora o <code>write_50</code> só escreve o <code>AcctOwnr</code> a partir de <code>cnpj_administrador</code>. Um <code>AcctOwnr</code> de até
+11 dígitos (um CPF, como o de uma <code>carteira</code> de pessoa física escrita por uma versão anterior) não
+é lido como administrador: <code>cnpj_administrador</code> fica <code>None</code>, em vez de um CNPJ preenchido com
+zeros. Do mesmo modo, um <code>CPFTITULAR</code> é sempre lido como CPF, mesmo sem <code>TIPOARQUIVO</code>.</p>
+<p><strong>Vários <code>BalForAcct</code> (5.0).</strong> O bloco <code>BalForAcct</code> é <code>[1..n]</code> no manual da ANBIMA: repete para
+informar as séries, classes ou subclasses do fundo (um FIDC não adaptado à RCVM 175 com séries
+sênior e subordinada, ou uma classe com duas subclasses, manda um bloco por cota). Os ativos
+(<code>SubAcctDtls</code>) e o patrimônio líquido aparecem uma vez por extrato. O <strong>primeiro</strong> bloco preenche
+o cabeçalho da <code>Portfolio</code>, como sempre; cada bloco seguinte vira uma <code>Quota</code> em
+<code>cotas_adicionais</code>, na ordem do arquivo. Um extrato de um só bloco, e qualquer arquivo 4.01,
+traz <code>cotas_adicionais == ()</code>. Dois blocos com o mesmo ISIN e os mesmos identificadores (ou o mesmo
+nome, se não tiverem nenhum dos dois) não se distinguem e levantam <code>ValueError</code>; um elemento
+desconhecido entre os filhos do extrato ou de um <code>SubAcctDtls</code> também. <code>write_50</code> escreve um
+só bloco e <code>write_401</code> não tem onde pôr uma cota extra: ambos levantam <code>ValueError</code> para uma
+<code>Portfolio</code> com <code>cotas_adicionais</code>, em vez de descartá-las. Um extrato paginado
+(mais de uma página) com vários <code>BalForAcct</code> em alguma página ainda não é suportado e levanta
+<code>ValueError</code> (veja #81); com um bloco por página, junta como antes. O ISIN e a quantidade de
+cotas do primeiro bloco ficam em <code>isin</code> e <code>quantidade</code> da <code>Portfolio</code> (os mesmos nomes de
+<code>Quota</code>), ao lado de <code>valor_cota</code>. Atenção: <code>patrimonio_liquido</code> cobre o extrato todo, então
+dividi-lo por <code>valor_cota</code> não dá a <code>quantidade</code> de um fundo com várias séries; use
+<code>quantidade</code>. Quem ignora <code>cotas_adicionais</code> não recebe aviso.</p>
+<p><code>isin</code> e <code>quantidade</code> são da cota do cabeçalho: na 5.0, o <code>FinInstrmId/ISIN</code> e o <code>AggtBal/Qty</code> do
+primeiro <code>BalForAcct</code> (a quantidade de cotas do fundo, da classe ou da subclasse que o bloco
+descreve; <code>None</code> quando o bloco não os traz); na 4.01, o <code>isin</code> e a <code>quantidade</code> do <code>header</code> de um
+<code>fundo</code> (a <code>carteira</code> não tem). Num arquivo 5.0 paginado, vêm da primeira página que os traz.</p>
 <p><code>data_posicao</code> é a data-base do extrato, uma data de calendário e não um instante. Ela é a data
 <strong>como escrita no arquivo</strong>, sem conversão de fuso horário: quando <code>StmtDtTm</code> (5.0) traz um
 horário com deslocamento UTC, o leitor mantém os 10 primeiros caracteres, no deslocamento que o
@@ -1444,6 +1514,10 @@ próprio arquivo declara. Converter para UTC moveria <code>2026-12-14T22:00:00-0
 converter para um fuso fixo assumiria um fuso que o pacote não tem motivo para supor. Consequência:
 um arquivo que escreve o horário em UTC (<code>Z</code>) a partir das 21h de Brasília é lido como o dia
 seguinte, porque essa é a data que ele escreveu.</p>
+<h3 id="quota"><code>Quota</code><a class="headerlink" href="#quota" title="Permanent link">&para;</a></h3>
+<p>Um bloco <code>BalForAcct</code> além do primeiro, numa 5.0: <code>isin</code>, <code>cnpj</code> (o que o bloco declara, em
+dígitos; não é conferido com o cadastro da CVM), <code>nome</code>, <code>valor_cota</code> (<code>PricDtls</code> <code>NAVL</code>) e
+<code>quantidade</code> (<code>AggtBal</code>). Todos podem ser <code>None</code>.</p>
 <h3 id="position"><code>Position</code><a class="headerlink" href="#position" title="Permanent link">&para;</a></h3>
 <p>Uma posição normalizada entre as versões: <code>tipo</code> (código ANBIMA de nível 1), <code>bloco</code> (origem
 no arquivo), <code>codigo</code>, <code>isin</code>, <code>cnpj</code>, <code>quantidade</code>, <code>preco_unitario</code>, <code>tipo_preco</code>, <code>valor</code>,
@@ -1514,7 +1588,8 @@ a ponta vendida, <code>lado == "V"</code>). Nunca é um palpite: falta de insumo
 <h3 id="tuple_price_types-tuple_loan_legs-e-tuple_sides"><code>TUPLE_PRICE_TYPES</code>, <code>TUPLE_LOAN_LEGS</code> e <code>TUPLE_SIDES</code><a class="headerlink" href="#tuple_price_types-tuple_loan_legs-e-tuple_sides" title="Permanent link">&para;</a></h3>
 <p>Os valores aceitos por <code>Position.tipo_preco</code> (<code>MRKT</code>, <code>INDC</code>, <code>OFFR</code>, <code>BIDE</code>), por
 <code>Position.ponta_emprestimo</code> (<code>doador</code>, <code>tomador</code>) e por <code>Position.lado</code> (<code>C</code>, <code>V</code>).</p>
-<p>Todo CNPJ (<code>cnpj</code> do portfólio e da posição, <code>cnpj_gestor</code>, <code>cnpj_administrador</code>) sai sem
+<p>Todo CNPJ (<code>cnpj</code> do portfólio e da posição, <code>cnpj_gestor</code>, <code>cnpj_administrador</code>, <code>cnpj_casca</code>,
+<code>cnpj_classe</code>) sai sem
 máscara, nas duas versões, para que os quadros de posições se juntem por <code>cnpj</code> e <code>cnpj_carteira</code>: 14 caracteres, com o CNPJ
 alfanumérico aceito. O titular de uma <code>carteira</code> pode ser pessoa física: até 11 dígitos é lido
 como CPF e fica com 11. O CNPJ de um fundo nunca é lido como CPF. Uma soma ou diferença que
