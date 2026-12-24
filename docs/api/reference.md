@@ -132,7 +132,7 @@ devolve a mesma `Portfolio`.
 ### `Portfolio`
 
 Um fundo ou carteira administrada numa data: `versao`, `tipo_carteira`, `cnpj`, `nome`,
-`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador` e
+`data_posicao`, `patrimonio_liquido`, `valor_cota`, `cnpj_gestor`, `cnpj_administrador`,
 `posicoes` (tupla de `Position`, na ordem do arquivo), `cotas_adicionais` (tupla de `Quota`),
 `cnpj_casca` e `cnpj_classe`.
 

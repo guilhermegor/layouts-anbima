@@ -312,6 +312,20 @@ def test_write_50_person_holder_is_written_as_cpftitular_and_round_trips() -> No
     ) == (True, "12345678909")
 
 
+def test_write_50_cpf_holder_without_file_type_round_trips_as_a_cpf() -> None:
+    """A CPF holder with no ``tipo_carteira`` is written as ``CPFTITULAR``, never as ``CNPJ``."""
+    cls_portfolio = Portfolio(
+        versao="5.0",
+        tipo_carteira=None,
+        cnpj="12345678909",
+        nome=None,
+        data_posicao=date(2026, 12, 3),
+        patrimonio_liquido=Decimal(100),
+        valor_cota=Decimal(2),
+    )
+    assert read_portfolios(write_50(cls_portfolio))[0].cnpj == "12345678909"
+
+
 def test_write_50_without_cnpj_is_still_refused() -> None:
     """A portfolio with no fund CNPJ cannot be written, whatever its administrator."""
     cls_portfolio = replace(_PORTFOLIO, cnpj=None, cnpj_classe=None, cnpj_casca=None)

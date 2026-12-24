@@ -910,7 +910,9 @@ def _account_fields(cls_portfolio: Portfolio) -> dict[str, str | None]:
     dict[str, str or None]
         Text by ``A/B/C`` path or ``OthrId:<type>``.
     """
-    bool_fund = cls_portfolio.tipo_carteira != "carteira"
+    bool_fund = (
+        cls_portfolio.tipo_carteira != "carteira" and _scheme(str(cls_portfolio.cnpj)) == "CNPJ"
+    )
     decimal_pl = cls_portfolio.patrimonio_liquido or Decimal(0)
     bool_implied = bool_fund and cls_portfolio.cnpj == (
         cls_portfolio.cnpj_classe or cls_portfolio.cnpj_casca
