@@ -23,7 +23,10 @@ class Portfolio(metaclass=TypeChecker):
         ``fundo`` (fund) or ``carteira`` (managed portfolio). A 5.0 file without
         ``TIPOARQUIVO`` gives ``None``; any other 5.0 value is kept as written.
     cnpj : str or None
-        The fund's CNPJ, or the portfolio owner's CNPJ/CPF.
+        The fund's CNPJ, or the portfolio owner's CNPJ/CPF. Never the administrator's: ``None``
+        when the file carries no identifier of the fund itself. A 5.0 file takes the first of
+        ``CNPJ``, ``CNPJTITULAR``, ``CPFTITULAR`` (a person, read as a CPF), ``CNPJCLASSE`` and
+        ``CNPJCASCA`` it carries.
     nome : str or None
         Fund or portfolio name.
     data_posicao : datetime.date
@@ -43,13 +46,17 @@ class Portfolio(metaclass=TypeChecker):
     cnpj_gestor : str or None
         Asset manager's CNPJ, when the layout carries it.
     cnpj_administrador : str or None
-        Administrator's CNPJ, when the layout carries it.
+        Administrator's CNPJ, when the layout carries it (4.01 ``cnpjadm``; 5.0 ``AcctOwnr``).
     posicoes : tuple of Position
         Positions in file order.
     cotas_adicionais : tuple of Quota
         5.0 only: every ``BalForAcct`` after the first (the first fills the header above), in
         file order: the other series, classes or subclasses of the fund. Empty for a statement
         with one block and for 4.01. ``write_50`` refuses a portfolio that has any.
+    cnpj_casca : str or None
+        5.0 only: CNPJ of the shell fund (``CNPJCASCA``) of a statement adapted to CVM 175.
+    cnpj_classe : str or None
+        5.0 only: CNPJ of the fund class (``CNPJCLASSE``) of a statement adapted to CVM 175.
     """
 
     versao: str
@@ -63,3 +70,5 @@ class Portfolio(metaclass=TypeChecker):
     cnpj_administrador: str | None = None
     posicoes: tuple[Position, ...] = ()
     cotas_adicionais: tuple[Quota, ...] = ()
+    cnpj_casca: str | None = None
+    cnpj_classe: str | None = None

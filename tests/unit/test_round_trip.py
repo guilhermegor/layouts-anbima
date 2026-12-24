@@ -300,7 +300,9 @@ def _portfolio_50_of(*, is_fund: bool) -> st.SearchStrategy[Portfolio]:
         patrimonio_liquido=_DECIMALS,
         valor_cota=_QUOTA_VALUES,
         cnpj_gestor=_opt(_CNPJ),
-        cnpj_administrador=st.none(),
+        cnpj_administrador=_opt(_CNPJ),
+        cnpj_casca=_opt(_CNPJ, drawn=is_fund),
+        cnpj_classe=_opt(_CNPJ, drawn=is_fund),
         posicoes=st.lists(_POSITIONS_50, max_size=8).map(tuple),
     )
 
@@ -391,11 +393,6 @@ def test_round_trip_50_generated_portfolio_preserves_normalized_fields(
     assert _without_campos(cls_read) == cls_portfolio
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="write_50 writes cnpj_administrador as the header Fr party; the reader drops it",
-)
 def test_round_trip_50_keeps_the_administrator() -> None:
     """The administrator a 5.0 portfolio carries survives a write and a read."""
     cls_portfolio = Portfolio(

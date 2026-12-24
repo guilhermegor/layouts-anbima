@@ -62,6 +62,30 @@ def to_cnpj(str_raw: str | None) -> str | None:
 
 
 @type_checker
+def to_party_cnpj(str_raw: str | None) -> str | None:
+    """Return a party's CNPJ without its mask; ``None`` when missing or not a CNPJ.
+
+    An administrator is a company, so a value of up to 11 characters (a CPF, as an old
+    ``write_50`` wrote for the holder of a person-owned portfolio) is not read, rather than
+    padded into a CNPJ the file never named.
+
+    Parameters
+    ----------
+    str_raw : str or None
+        Element text.
+
+    Returns
+    -------
+    str or None
+        The bare CNPJ (14 characters, alphanumeric-aware), or ``None``.
+    """
+    str_clean = to_text(str_raw)
+    if str_clean is None or sum(str_char.isalnum() for str_char in str_clean) <= INT_LEN_CPF:
+        return None
+    return unmask_cnpj(str_clean)
+
+
+@type_checker
 def to_holder_id(str_raw: str | None, *, bool_person: bool) -> str | None:
     """Return a portfolio holder's CNPJ or CPF without its mask; ``None`` when missing.
 
