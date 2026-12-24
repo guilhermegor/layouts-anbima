@@ -25,7 +25,8 @@ class Portfolio(metaclass=TypeChecker):
     cnpj : str or None
         The fund's CNPJ, or the portfolio owner's CNPJ/CPF. Never the administrator's: ``None``
         when the file carries no identifier of the fund itself. A 5.0 file takes the first of
-        ``CNPJ``, ``CNPJTITULAR``, ``CNPJCLASSE`` and ``CNPJCASCA`` it carries.
+        ``CNPJ``, ``CNPJTITULAR``, ``CPFTITULAR`` (a person, read as a CPF), ``CNPJCLASSE`` and
+        ``CNPJCASCA`` it carries.
     nome : str or None
         Fund or portfolio name.
     data_posicao : datetime.date

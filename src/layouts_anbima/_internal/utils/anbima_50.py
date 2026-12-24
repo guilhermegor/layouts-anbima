@@ -66,6 +66,7 @@ from layouts_anbima._internal.utils.anbima_values import (
     to_date,
     to_decimal,
     to_holder_id,
+    to_party_cnpj,
     to_text,
 )
 from layouts_anbima._internal.utils.typing import type_checker
@@ -84,6 +85,7 @@ TUPLE_CODE_PRIORITY = ("TICKER", "BVMF", "CETI", "SELC", "CODIGOINTERNO", "CONTR
 TUPLE_PORTFOLIO_CNPJ = ("CNPJ", "CNPJTITULAR")
 TUPLE_PERSON_HOLDER = ("CPFTITULAR",)
 TUPLE_ADAPTED_FUND_CNPJ = ("CNPJCLASSE", "CNPJCASCA")
+TUPLE_HEADER_ID_KEYS = (*TUPLE_PORTFOLIO_CNPJ, *TUPLE_PERSON_HOLDER, *TUPLE_ADAPTED_FUND_CNPJ)
 TUPLE_FALSE_BOOLEANS = ("false", "0")
 DICT_FILE_TYPES = {"POSICAOCARTEIRA": "carteira", "POSICAOFUNDO": "fundo"}
 TUPLE_REPORT_CHILDREN = (
@@ -556,6 +558,23 @@ def _first_id(dict_ids: dict[str, str], *, tuple_keys: tuple[str, ...]) -> str |
 
 
 @type_checker
+def _holder_key(dict_ids: dict[str, str]) -> str | None:
+    """Return the type of the identifier that gives the header CNPJ, or ``None``.
+
+    Parameters
+    ----------
+    dict_ids : dict[str, str]
+        Identifier by type.
+
+    Returns
+    -------
+    str or None
+        The first of ``TUPLE_HEADER_ID_KEYS`` present, so ``CPFTITULAR`` marks a person.
+    """
+    return next((str_key for str_key in TUPLE_HEADER_ID_KEYS if str_key in dict_ids), None)
+
+
+@type_checker
 def _signed_amount(element_parent: Element, *, str_path: str) -> Decimal | None:
     """Return ``<path>/Amt``, negated when ``<path>/Sgn`` is ``false`` or ``0``.
 
@@ -615,15 +634,8 @@ def _read_report(element_report: Element) -> Portfolio:
     str_arquivo = dict_ids.get("TIPOARQUIVO")
     str_tipo = DICT_FILE_TYPES.get(str_arquivo or "", str_arquivo)
     str_cnpj = to_holder_id(
-        _first_id(
-            dict_ids,
-            tuple_keys=(
-                *TUPLE_PORTFOLIO_CNPJ,
-                *TUPLE_PERSON_HOLDER,
-                *TUPLE_ADAPTED_FUND_CNPJ,
-            ),
-        ),
-        bool_person=str_tipo == "carteira",
+        _first_id(dict_ids, tuple_keys=TUPLE_HEADER_ID_KEYS),
+        bool_person=str_tipo == "carteira" or _holder_key(dict_ids) in TUPLE_PERSON_HOLDER,
     )
     return Portfolio(
         versao=STR_VERSION,
@@ -636,7 +648,7 @@ def _read_report(element_report: Element) -> Portfolio:
         ),
         valor_cota=_nav(element_header),
         cnpj_gestor=to_cnpj(_text(element_report, str_path="AcctSvcr/PrtryId/Id")),
-        cnpj_administrador=to_cnpj(_text(element_report, str_path="AcctOwnr/PrtryId/Id")),
+        cnpj_administrador=to_party_cnpj(_text(element_report, str_path="AcctOwnr/PrtryId/Id")),
         cnpj_casca=to_cnpj(dict_ids.get("CNPJCASCA")),
         cnpj_classe=to_cnpj(dict_ids.get("CNPJCLASSE")),
         posicoes=tuple(

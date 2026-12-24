@@ -68,7 +68,8 @@ os campos do modelo: o arquivo é lido por esta biblioteca, mas ainda não é ga
 pelo XSD 4.01 (#7).
 
 Levanta `ValueError` quando `tipo_carteira` não é `fundo` nem `carteira`, ou quando o `bloco` de
-uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0).
+uma posição não existe na 4.01 (por exemplo, uma posição lida de um arquivo 5.0). Os campos que a
+4.01 não tem (`cnpj_classe` e `cnpj_casca`, da RCVM 175) não são escritos, sem aviso.
 
 Para uma `Portfolio` lida de um arquivo 4.01, ler o resultado com `read_portfolios` devolve a
 mesma `Portfolio`. Uma posição montada só com campos normalizados volta com `campos` preenchido, e
@@ -120,8 +121,9 @@ os dados da custódia de cada `SubAcctDtls` (`SfkpgAcct`) são os do próprio fu
 os guarda. A regra de negócio que compara o somatório dos ativos com o patrimônio líquido fica com
 o validador da ANBIMA.
 
-Para uma `Portfolio` lida de um arquivo 5.0 com um só `BalForAcct` e com `cnpj`, ler o resultado
-com `read_portfolios` devolve a mesma `Portfolio`.
+Para uma `Portfolio` lida de um arquivo 5.0 com um só `BalForAcct`, com `cnpj`, `patrimonio_liquido`
+e `valor_cota` (sem eles `write_50` levanta `ValueError`), ler o resultado com `read_portfolios`
+devolve a mesma `Portfolio`.
 
 ---
 
@@ -150,7 +152,10 @@ bloco não trazia `CNPJ` nem `CNPJTITULAR`, e não preenchia `cnpj_administrador
 que identifica o fundo só pelo `AcctOwnr` lê `cnpj=None`, com o valor em `cnpj_administrador`. Os
 arquivos de versões anteriores de `write_50` escreviam o CNPJ do fundo no `AcctOwnr` (e também no
 `OthrId`): o `cnpj` deles não muda, mas o `cnpj_administrador` lido deles é o do próprio fundo.
-Agora o `write_50` só escreve o `AcctOwnr` a partir de `cnpj_administrador`.
+Agora o `write_50` só escreve o `AcctOwnr` a partir de `cnpj_administrador`. Um `AcctOwnr` de até
+11 dígitos (um CPF, como o de uma `carteira` de pessoa física escrita por uma versão anterior) não
+é lido como administrador: `cnpj_administrador` fica `None`, em vez de um CNPJ preenchido com
+zeros. Do mesmo modo, um `CPFTITULAR` é sempre lido como CPF, mesmo sem `TIPOARQUIVO`.
 
 **Vários `BalForAcct` (5.0).** O bloco `BalForAcct` é `[1..n]` no manual da ANBIMA: repete para
 informar as séries, classes ou subclasses do fundo (um FIDC não adaptado à RCVM 175 com séries

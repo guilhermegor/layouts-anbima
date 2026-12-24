@@ -275,6 +275,25 @@ def test_read_50_person_holder_is_read_from_cpftitular() -> None:
     assert _ids(cls_portfolio) == ("12345678909", None, None, STR_ADMINISTRATOR)
 
 
+def test_read_50_cpftitular_without_file_type_is_a_cpf_never_a_padded_cnpj() -> None:
+    """A ``CPFTITULAR`` match is a person even when ``TIPOARQUIVO`` is missing."""
+    cls_portfolio = _read_with(str_ids=_other_id("CPFTITULAR", str_id="123.456.789-09"))
+    assert (cls_portfolio.tipo_carteira, *_ids(cls_portfolio)) == (
+        None,
+        "12345678909",
+        None,
+        None,
+        STR_ADMINISTRATOR,
+    )
+
+
+def test_read_50_short_account_owner_is_not_read_as_the_administrator() -> None:
+    """An ``AcctOwnr`` of up to 11 digits (a CPF) is not padded into an administrator CNPJ."""
+    str_owner = STR_OWNER.replace(STR_ADMINISTRATOR, "12345678909")
+    cls_portfolio = _read_with(str_ids=STR_FUND_ID, str_owner=str_owner)
+    assert _ids(cls_portfolio) == ("11222333000181", None, None, None)
+
+
 def test_write_50_person_holder_is_written_as_cpftitular_and_round_trips() -> None:
     """An 11-digit holder of a ``carteira`` is written under the person key of the manual."""
     cls_portfolio = Portfolio(

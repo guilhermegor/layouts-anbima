@@ -5,7 +5,7 @@
 - [x] AcctOwnr fills cnpj_administrador only; write_50 writes it from cnpj_administrador
 - [x] write_50 writes CNPJCLASSE, CNPJCASCA and CPFTITULAR; round trips keep them
 - [x] Synthetic tests for each combination; docs/api/reference.md and README
-- [ ] Held: bool_person from the matched CPFTITULAR key
-- [ ] Held: read AcctOwnr as administrator only above 11 digits
-- [ ] Held: CPFTITULAR in the Portfolio.cnpj docstring and the README
-- [ ] Held: write_401 silently drops cnpj_classe and cnpj_casca; say so in the docs
+- [x] Done: bool_person from the matched CPFTITULAR key
+- [x] Done: read AcctOwnr as administrator only above 11 digits
+- [x] Done: CPFTITULAR in the Portfolio.cnpj docstring and the README
+- [x] Done: write_401 silently drops cnpj_classe and cnpj_casca; say so in the docs
