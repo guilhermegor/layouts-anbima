@@ -326,6 +326,16 @@ def test_write_50_cpf_holder_without_file_type_round_trips_as_a_cpf() -> None:
     assert read_portfolios(write_50(cls_portfolio))[0].cnpj == "12345678909"
 
 
+def test_write_50_explicit_fund_with_a_short_cnpj_is_still_written_as_a_cnpj() -> None:
+    """A ``fundo`` is never written as a person: a short id stays under ``CNPJ``."""
+    cls_portfolio = replace(_PORTFOLIO, cnpj="12345678909", cnpj_casca=None, cnpj_classe=None)
+    str_xml = _written(cls_portfolio)
+    assert (
+        "<doc:Prtry>CNPJ</doc:Prtry>" in str_xml,
+        "CPFTITULAR" in str_xml,
+    ) == (True, False)
+
+
 def test_write_50_without_cnpj_is_still_refused() -> None:
     """A portfolio with no fund CNPJ cannot be written, whatever its administrator."""
     cls_portfolio = replace(_PORTFOLIO, cnpj=None, cnpj_classe=None, cnpj_casca=None)
